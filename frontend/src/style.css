@@ -1,13 +1,16 @@
 :root {
-  --radius-2: 2px;
-  --page-bg: #f5f7fa;
+  --radius-2: 8px;
+  --radius-lg: 14px;
+  --page-bg: #f8fafc;
   --panel-bg: #ffffff;
-  --line: #d9dee7;
-  --text: #111827;
-  --muted: #6b7280;
+  --line: #edf0f4;
+  --text: #0f172a;
+  --muted: #64748b;
   --nav-bg: #0f172a;
   --nav-text: #cbd5e1;
-  --nav-active: #1677ff;
+  --nav-active: #7c3aed;
+  --brand: #7c3aed;
+  --brand-light: #f0ebff;
 }
 
 * {
@@ -62,9 +65,7 @@ body {
 
 .public-shell {
   min-height: 100vh;
-  background:
-    linear-gradient(180deg, rgba(22, 119, 255, 0.08), rgba(22, 119, 255, 0) 280px),
-    var(--page-bg);
+  background: var(--page-bg);
 }
 
 .public-container {
@@ -145,8 +146,13 @@ body {
   padding: 18px;
   background: var(--panel-bg);
   border: 1px solid var(--line);
-  border-radius: var(--radius-2);
-  box-shadow: 0 1px 0 rgba(17, 24, 39, 0.03);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  transition: box-shadow 0.15s;
+}
+
+.metric-card:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
 }
 
 .metric-icon {
@@ -155,10 +161,10 @@ body {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  border-radius: var(--radius-2);
+  border-radius: 10px;
   font-size: 19px;
-  background: #eef4ff;
-  color: #155bd5;
+  background: var(--brand-light);
+  color: var(--brand);
 }
 
 .metric-main {
@@ -221,7 +227,7 @@ body {
 .dashboard-panel {
   background: var(--panel-bg);
   border: 1px solid var(--line);
-  border-radius: var(--radius-2);
+  border-radius: var(--radius-lg);
   padding: 20px;
 }
 
