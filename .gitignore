@@ -1,0 +1,54 @@
+# Runtime config and secrets
+config.yaml
+config.*.yaml
+!.example.yaml
+!config.example.yaml
+.env
+.env.*
+!.env.example
+
+# Databases and runtime data
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+
+# Logs
+logs/
+*.log
+
+# Air / local run artifacts
+tmp/
+*.pid
+
+# Go build and test artifacts
+bin/
+build/
+dist/
+*.exe
+*.test
+*.out
+coverage.out
+coverage.html
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Package manager caches
+.npm/
+.pnpm-store/
+yarn-error.log
+pnpm-debug.log*
+npm-debug.log*
+
+# IDE and OS files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
