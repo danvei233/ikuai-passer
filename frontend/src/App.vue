@@ -1,22 +1,33 @@
 <script setup>
-import { ref, computed, watchEffect } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ConfigProvider, theme as antTheme } from 'ant-design-vue'
 
+const isDark = ref(false)
+
+/* ── initial state from localStorage + system preference ── */
 const STORAGE_KEY = 'ikuaipasser_theme'
 const saved = localStorage.getItem(STORAGE_KEY)
-const mode = ref(saved === 'light' || saved === 'dark' ? saved : 'system')
-
-const systemDark = ref(false)
-if (typeof window !== 'undefined') {
-  const mq = window.matchMedia('(prefers-color-scheme: dark)')
-  systemDark.value = mq.matches
-  mq.addEventListener('change', (e) => { systemDark.value = e.matches })
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+if (saved === 'dark' || (saved !== 'light' && systemDark)) {
+  isDark.value = true
 }
+document.documentElement.setAttribute('data-theme', isDark.value ? 'dark' : 'light')
 
-const isDark = computed(() => mode.value === 'dark' || (mode.value === 'system' && systemDark.value))
+/* ── watch data-theme attribute changes from child components ── */
+let observer = null
 
-watchEffect(() => {
-  document.documentElement.setAttribute('data-theme', isDark.value ? 'dark' : 'light')
+onMounted(() => {
+  observer = new MutationObserver(() => {
+    isDark.value = document.documentElement.getAttribute('data-theme') === 'dark'
+  })
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  })
+})
+
+onUnmounted(() => {
+  if (observer) observer.disconnect()
 })
 
 const themeConfig = computed(() => ({
