@@ -1,5 +1,5 @@
 <script setup>
-import { computed, h, onMounted, reactive, ref, watch } from 'vue'
+import { computed, h, onMounted, onUnmounted, reactive, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ApiOutlined,
@@ -42,6 +42,43 @@ import api, { apiError, extractData } from '../api'
 const { Header, Sider, Content } = Layout
 const route = useRoute()
 const router = useRouter()
+
+/* ── dark mode ── */
+const STORAGE_KEY = 'ikuaipasser_theme'
+const mode = ref('system')
+const systemDark = ref(false)
+let mq = null
+function onMQChange(e) { systemDark.value = e.matches }
+
+onMounted(() => {
+  const saved = localStorage.getItem(STORAGE_KEY)
+  if (saved === 'light' || saved === 'dark' || saved === 'system') mode.value = saved
+  mq = window.matchMedia('(prefers-color-scheme: dark)')
+  systemDark.value = mq.matches
+  mq.addEventListener('change', onMQChange)
+})
+
+onUnmounted(() => {
+  if (mq) mq.removeEventListener('change', onMQChange)
+})
+
+const dark = computed(() => mode.value === 'dark' || (mode.value === 'system' && systemDark.value))
+
+watchEffect(() => {
+  document.documentElement.setAttribute('data-theme', dark.value ? 'dark' : 'light')
+})
+
+function cycleTheme() {
+  const next = mode.value === 'system' ? 'light' : mode.value === 'light' ? 'dark' : 'system'
+  mode.value = next
+  localStorage.setItem(STORAGE_KEY, next)
+}
+
+const themeIcon = computed(() => {
+  if (mode.value === 'light') return 'light'
+  if (mode.value === 'dark') return 'dark'
+  return 'system'
+})
 
 const sectionMeta = [
   { key: 'dashboard', label: '仪表盘', icon: DashboardOutlined },
@@ -166,6 +203,18 @@ const mappingForm = reactive({
 const nodeDrawerLinks = ref([])
 
 const currentSection = computed(() => route.params.section || 'dashboard')
+const currentSectionInfo = computed(() => sectionMeta.find((item) => item.key === currentSection.value) || sectionMeta[0])
+const sectionSubtitles = {
+  dashboard: '运行状态、数据规模和管理员账号',
+  xiaohei: '通过管理后台 API 同步轻舟节点、实例和服务',
+  routers: '维护 iKuai 登录状态和路由类型',
+  'accelerate-ips': '绑定 iKuai 路由、线路字段和独立端口范围',
+  nodes: '宿主机信息，host_ip 只在本系统手动维护',
+  instances: '用户机器与 natip，二级路由使用 natip',
+  services: '从用户已有线路选择 dport / sport 生成加速服务',
+  mappings: '创建、重建、同步和删除加速访问地址',
+}
+const currentSectionSubtitle = computed(() => sectionSubtitles[currentSection.value] || '管理 ikuaipasser')
 const drawerTitle = computed(() => {
   const map = {
     router: 'iKuai 配置',
@@ -857,11 +906,14 @@ function accelerateNameById(accelerateIpId) {
 </script>
 
 <template>
-  <Layout class="admin-shell">
-    <Sider :width="244" :breakpoint="'lg'" :collapsed-width="0">
-      <div style="padding: 18px 16px; color: #fff; border-bottom: 1px solid rgba(255,255,255,0.08)">
-        <div style="font-size: 18px; font-weight: 700">ikuaipasser</div>
-        <div style="margin-top: 4px; color: rgba(255,255,255,0.72); font-size: 12px">Ant Design 管理后台</div>
+  <Layout class="av" :class="{ 'av--dark': dark }">
+    <Sider :width="244" :breakpoint="'lg'" :collapsed-width="0" class="av-sider">
+      <div class="av-brand">
+        <img src="/favicon.svg" alt="" class="av-brand-logo" />
+        <div>
+          <div class="av-brand-name">ikuaipasser</div>
+          <div class="av-brand-sub">管理后台</div>
+        </div>
       </div>
       <Menu
         theme="dark"
@@ -872,22 +924,28 @@ function accelerateNameById(accelerateIpId) {
       />
     </Sider>
 
-    <Layout class="app-shell">
-      <Header class="admin-header">
-        <div class="admin-header-title">
-          <strong>{{ sectionMeta.find((item) => item.key === currentSection)?.label || '管理后台' }}</strong>
-          <span>管理员入口已固定挂载到 /admin，用户入口独立在 /</span>
+    <Layout class="av-right">
+      <Header class="av-header">
+        <div class="av-header-left">
+          <span class="av-header-kicker">管理后台 /admin</span>
+          <strong class="av-header-title">{{ currentSectionInfo.label }}</strong>
+          <span class="av-header-sub">{{ currentSectionSubtitle }}</span>
         </div>
-        <Space>
+        <div class="av-header-right">
+          <button class="av-theme-btn" @click="cycleTheme" :title="mode === 'system' ? '跟随系统' : mode === 'light' ? '亮色模式' : '暗色模式'">
+            <svg v-if="themeIcon === 'light'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg v-else-if="themeIcon === 'dark'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </button>
           <Tag color="blue">{{ state.me.username }}</Tag>
           <Button @click="logout">
             <template #icon><DisconnectOutlined /></template>
-            退出登录
+            退出
           </Button>
-        </Space>
+        </div>
       </Header>
 
-      <Content class="admin-content">
+      <Content class="av-content">
         <Alert v-if="ui.errorText" type="error" show-icon :message="ui.errorText" style="margin-bottom: 16px" />
         <Alert v-else-if="ui.successText" type="success" show-icon :message="ui.successText" style="margin-bottom: 16px" />
 
@@ -1370,3 +1428,220 @@ function accelerateNameById(accelerateIpId) {
     </Drawer>
   </Layout>
 </template>
+
+<style scoped>
+/* ── layout shell ── */
+.av {
+  min-height: 100vh;
+}
+
+.av--dark :deep(.av-sider) {
+  background: #0a0e18 !important;
+}
+
+.av--dark :deep(.av-sider .ant-layout-sider-background) {
+  background: #0a0e18 !important;
+}
+
+/* ── sider brand ── */
+.av-brand {
+  padding: 18px 16px;
+  color: #fff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.av-brand-logo {
+  width: 28px;
+  height: 28px;
+}
+
+.av-brand-name {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.av-brand-sub {
+  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 11px;
+}
+
+/* ── header ── */
+.av-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 76px;
+  padding: 0 20px;
+  background: var(--av-header-bg, #fff);
+  border-bottom: 1px solid var(--av-line, #edf0f4);
+  line-height: normal;
+  transition: background .3s, border-color .3s, color .3s;
+}
+
+.av--dark .av-header {
+  --av-header-bg: #0f1724;
+  --av-line: #1e2740;
+}
+
+.av-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.av-header-kicker {
+  color: var(--av-kicker, #7c8aa3);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  transition: color .3s;
+}
+
+.av-header-title {
+  display: block;
+  margin: 0;
+  color: var(--av-title, #0f172a);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+  transition: color .3s;
+}
+
+.av-header-sub {
+  font-size: 12px;
+  color: var(--av-muted, #64748b);
+  transition: color .3s;
+}
+
+.av--dark .av-header-sub {
+  --av-muted: #93a4bb;
+}
+
+.av--dark .av-header-kicker {
+  --av-kicker: #64748b;
+}
+
+.av--dark .av-header-title {
+  --av-title: #f8fafc;
+}
+
+.av-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.av-theme-btn {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 2px;
+  background: var(--av-theme-bg, #f1f5f9);
+  color: var(--av-theme-fg, #64748b);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background .12s, color .12s;
+}
+
+.av-theme-btn:hover {
+  background: var(--av-theme-hover, #e2e8f0);
+}
+
+.av--dark .av-theme-btn {
+  --av-theme-bg: rgba(255,255,255,.08);
+  --av-theme-fg: #94a3b8;
+  --av-theme-hover: rgba(255,255,255,.14);
+}
+
+/* ── content area ── */
+.av-content {
+  padding: 20px;
+  background: var(--av-body-bg, #f5f7fa);
+  transition: background .3s;
+}
+
+.av--dark .av-content {
+  --av-body-bg: #0b0f1a;
+}
+
+.av--dark :deep(.section-toolbar-left h2) {
+  color: #f8fafc;
+}
+
+.av--dark :deep(.section-toolbar-left p),
+.av--dark :deep(.muted-cell) {
+  color: #93a4bb;
+}
+
+.av--dark :deep(.ant-card),
+.av--dark :deep(.ant-drawer-content),
+.av--dark :deep(.ant-modal-content) {
+  background: #141926;
+}
+
+.av--dark :deep(.ant-table-wrapper .ant-table),
+.av--dark :deep(.ant-table-wrapper .ant-table-thead > tr > th),
+.av--dark :deep(.ant-table-wrapper .ant-table-tbody > tr > td) {
+  border-color: #253049;
+}
+
+/* ── metric card dark fixes ── */
+.av--dark :deep(.metric-card) {
+  background: #141926;
+  border-color: #1e2740;
+}
+
+.av--dark :deep(.metric-main strong) {
+  color: #e8ecf4;
+}
+
+.av--dark :deep(.metric-main span),
+.av--dark :deep(.metric-main small) {
+  color: #8b95aa;
+}
+
+/* ── panel dark fixes ── */
+.av--dark :deep(.dashboard-panel) {
+  background: #141926;
+  border-color: #1e2740;
+}
+
+.av--dark :deep(.panel-head h2) {
+  color: #e8ecf4;
+}
+
+.av--dark :deep(.panel-head p) {
+  color: #8b95aa;
+}
+
+.av--dark :deep(.status-row) {
+  border-color: #1e2740;
+}
+
+.av--dark :deep(.status-row span) {
+  color: #e8ecf4;
+}
+
+/* ── responsive ── */
+@media (max-width: 768px) {
+  .av-header {
+    height: auto;
+    padding: 12px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .av-content {
+    padding: 12px;
+  }
+}
+</style>

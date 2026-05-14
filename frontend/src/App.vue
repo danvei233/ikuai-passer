@@ -33,19 +33,19 @@ onUnmounted(() => {
 const themeConfig = computed(() => ({
   algorithm: isDark.value ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm,
   token: {
-    borderRadius: 8,
+    borderRadius: 2,
     colorPrimary: '#7c3aed',
     wireframe: false,
   },
   components: {
-    Button: { borderRadius: 8, primaryShadow: false },
-    Card: { borderRadiusLG: 14, borderRadiusSM: 10 },
-    Input: { borderRadius: 8 },
-    InputNumber: { borderRadius: 8 },
-    Select: { borderRadius: 8 },
-    Modal: { borderRadiusLG: 14 },
-    Table: { borderRadiusLG: 14 },
-    Menu: { itemBorderRadius: 8, subMenuItemBorderRadius: 8 },
+    Button: { borderRadius: 2, primaryShadow: false },
+    Card: { borderRadiusLG: 2, borderRadiusSM: 2 },
+    Input: { borderRadius: 2 },
+    InputNumber: { borderRadius: 2 },
+    Select: { borderRadius: 2 },
+    Modal: { borderRadiusLG: 2 },
+    Table: { borderRadiusLG: 2 },
+    Menu: { itemBorderRadius: 2, subMenuItemBorderRadius: 2 },
     Layout: { siderBg: '#0f172a', headerBg: '#ffffff', bodyBg: '#f5f7fa' },
   },
 }))

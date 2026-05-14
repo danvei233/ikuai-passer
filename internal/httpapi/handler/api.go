@@ -2,6 +2,8 @@ package handler
 
 import (
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -18,6 +20,8 @@ type APIHandler struct {
 	portMappingService *service.PortMappingService
 	xiaoheiService     *service.XiaoheiIntegrationService
 	xiaoheiUserService *service.XiaoheiUserPortalService
+	adminLoginLimiter  *support.LoginAttemptLimiter
+	userLoginLimiter   *support.LoginAttemptLimiter
 }
 
 func NewAPIHandler(authService *service.AuthService, adminService *service.AdminService, portMappingService *service.PortMappingService, xiaoheiService *service.XiaoheiIntegrationService, xiaoheiUserService *service.XiaoheiUserPortalService) *APIHandler {
@@ -27,6 +31,8 @@ func NewAPIHandler(authService *service.AuthService, adminService *service.Admin
 		portMappingService: portMappingService,
 		xiaoheiService:     xiaoheiService,
 		xiaoheiUserService: xiaoheiUserService,
+		adminLoginLimiter:  support.NewLoginAttemptLimiter(8, 10*time.Minute, 15*time.Minute),
+		userLoginLimiter:   support.NewLoginAttemptLimiter(8, 10*time.Minute, 15*time.Minute),
 	}
 }
 
@@ -162,4 +168,15 @@ func parseID(ctx *gin.Context) (uint, error) {
 		return 0, err
 	}
 	return uri.ID, nil
+}
+
+func loginLimitKey(ctx *gin.Context, scope string) string {
+	ip := strings.TrimSpace(ctx.ClientIP())
+	if ip == "" && ctx.Request != nil {
+		ip = strings.TrimSpace(ctx.Request.RemoteAddr)
+	}
+	if ip == "" {
+		ip = "unknown"
+	}
+	return scope + ":" + ip
 }

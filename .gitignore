@@ -28,6 +28,7 @@ bin/
 build/
 dist/
 *.exe
+/server
 *.test
 *.out
 coverage.out

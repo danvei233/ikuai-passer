@@ -11,6 +11,12 @@ import (
 )
 
 func (h *APIHandler) userLogin(ctx *gin.Context) {
+	limitKey := loginLimitKey(ctx, "user")
+	if err := h.userLoginLimiter.Allow(limitKey); err != nil {
+		handleError(ctx, err)
+		return
+	}
+
 	req, err := bindJSON[service.XiaoheiUserLoginReq](ctx)
 	if err != nil {
 		handleError(ctx, err)
@@ -18,9 +24,14 @@ func (h *APIHandler) userLogin(ctx *gin.Context) {
 	}
 	result, err := h.xiaoheiUserService.Login(ctx.Request.Context(), *req)
 	if err != nil {
+		if limitErr := h.userLoginLimiter.RecordFailure(limitKey); limitErr != nil {
+			handleError(ctx, limitErr)
+			return
+		}
 		handleError(ctx, err)
 		return
 	}
+	h.userLoginLimiter.Reset(limitKey)
 	response.OK(ctx, result)
 }
 

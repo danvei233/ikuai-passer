@@ -10,6 +10,12 @@ import (
 )
 
 func (h *APIHandler) login(ctx *gin.Context) {
+	limitKey := loginLimitKey(ctx, "admin")
+	if err := h.adminLoginLimiter.Allow(limitKey); err != nil {
+		handleError(ctx, err)
+		return
+	}
+
 	req, err := bindJSON[dto.AuthLoginReq](ctx)
 	if err != nil {
 		handleError(ctx, err)
@@ -18,9 +24,14 @@ func (h *APIHandler) login(ctx *gin.Context) {
 
 	token, err := h.authService.Login(ctx.Request.Context(), *req)
 	if err != nil {
+		if limitErr := h.adminLoginLimiter.RecordFailure(limitKey); limitErr != nil {
+			handleError(ctx, limitErr)
+			return
+		}
 		handleError(ctx, err)
 		return
 	}
+	h.adminLoginLimiter.Reset(limitKey)
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"code":    http.StatusOK,

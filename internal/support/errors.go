@@ -43,6 +43,10 @@ func Conflict(message, detail string) *AppError {
 	return NewError(http.StatusConflict, message, detail)
 }
 
+func TooManyRequests(message, detail string) *AppError {
+	return NewError(http.StatusTooManyRequests, message, detail)
+}
+
 func Internal(message string, err error) *AppError {
 	detail := ""
 	if err != nil {

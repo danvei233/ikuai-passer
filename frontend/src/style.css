@@ -1,6 +1,6 @@
 :root {
-  --radius-2: 8px;
-  --radius-lg: 14px;
+  --radius-2: 2px;
+  --radius-lg: 2px;
   --page-bg: #f8fafc;
   --panel-bg: #ffffff;
   --line: #edf0f4;
@@ -90,37 +90,6 @@ body {
   font-size: 15px;
 }
 
-.admin-shell {
-  min-height: 100vh;
-}
-
-.admin-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  height: 64px;
-  line-height: 1.35;
-  background: #fff;
-  border-bottom: 1px solid var(--line);
-  padding: 0 20px;
-}
-
-.admin-header-title {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.admin-header-title strong {
-  font-size: 18px;
-}
-
-.admin-header-title span {
-  color: var(--muted);
-  font-size: 13px;
-}
-
 .admin-content {
   padding: 20px;
 }
@@ -161,7 +130,7 @@ body {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  border-radius: 10px;
+  border-radius: var(--radius-2);
   font-size: 19px;
   background: var(--brand-light);
   color: var(--brand);
@@ -558,33 +527,6 @@ body {
   gap: 12px;
 }
 
-.admin-login-shell {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  background:
-    linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.92)),
-    var(--nav-bg);
-  padding: 24px;
-}
-
-.admin-login-card {
-  width: min(460px, 100%);
-}
-
-.admin-login-title {
-  margin: 0 0 8px;
-  color: #fff;
-  font-size: 30px;
-  line-height: 1.1;
-  font-weight: 700;
-}
-
-.admin-login-subtitle {
-  margin: 0 0 24px;
-  color: rgba(255, 255, 255, 0.74);
-}
-
 .public-header-bar {
   display: flex;
   align-items: center;
@@ -740,13 +682,6 @@ body {
 
   .admin-content {
     padding: 12px;
-  }
-
-  .admin-header {
-    height: auto;
-    padding: 12px;
-    align-items: flex-start;
-    flex-direction: column;
   }
 
   .section-toolbar,
