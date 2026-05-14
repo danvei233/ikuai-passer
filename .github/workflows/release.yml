@@ -1,0 +1,172 @@
+name: Build release packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      package_version:
+        description: "Package version/name suffix, default is short commit SHA"
+        required: false
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Run Go tests
+        run: go test ./...
+
+  package:
+    name: Package ${{ matrix.target }}
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            goos: linux
+            goarch: amd64
+            ext: ""
+          - target: linux-arm64
+            goos: linux
+            goarch: arm64
+            ext: ""
+          - target: windows-amd64
+            goos: windows
+            goarch: amd64
+            ext: ".exe"
+          - target: windows-arm64
+            goos: windows
+            goarch: arm64
+            ext: ".exe"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Resolve package version
+        id: version
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            VERSION="${{ github.event.release.tag_name }}"
+          else
+            VERSION="${{ inputs.package_version }}"
+          fi
+
+          if [ -z "$VERSION" ]; then
+            VERSION="${GITHUB_SHA::7}"
+          fi
+
+          SAFE_VERSION="$(printf '%s' "$VERSION" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "version=$SAFE_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Build backend binary
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          mkdir -p "release/ikuaipasser"
+          go build -trimpath -ldflags="-s -w" -o "release/ikuaipasser/ikuaipasser${{ matrix.ext }}" ./cmd/server
+
+      - name: Prepare package files
+        shell: bash
+        run: |
+          mkdir -p release/ikuaipasser/frontend release/packages
+          cp -r frontend/dist release/ikuaipasser/frontend/dist
+          cp README.md release/ikuaipasser/README.md
+          cat > release/ikuaipasser/RUNNING.md <<'EOF'
+          # ikuaipasser run notes
+
+          Put this directory on the target machine and run the binary from this directory.
+
+          Linux:
+          ```bash
+          chmod +x ./ikuaipasser
+          ./ikuaipasser
+          ```
+
+          Windows:
+          ```powershell
+          .\ikuaipasser.exe
+          ```
+
+          On first startup, the program creates `config.yaml` and the SQLite database automatically.
+          Default admin login is `admin` / `admin`. Change it after first login.
+
+          The frontend is served from `frontend/dist`, so keep that directory next to the binary.
+          EOF
+
+      - name: Create zip package
+        shell: bash
+        run: |
+          PACKAGE="ikuaipasser_${{ steps.version.outputs.version }}_${{ matrix.target }}.zip"
+          (cd release && zip -r "packages/$PACKAGE" ikuaipasser)
+          echo "PACKAGE_PATH=release/packages/$PACKAGE" >> "$GITHUB_ENV"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ikuaipasser-${{ steps.version.outputs.version }}-${{ matrix.target }}
+          path: ${{ env.PACKAGE_PATH }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload release asset
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.PACKAGE_PATH }}
