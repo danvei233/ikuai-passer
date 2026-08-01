@@ -248,7 +248,7 @@ function servicePorts(service) {
 }
 
 [data-theme='dark'] .rt {
-  --rt-bg: #292929;
+  --rt-bg: #212121;
   --rt-panel: #2f2f2f;
   --rt-line: #4a4a4a;
   --rt-line-strong: #696969;

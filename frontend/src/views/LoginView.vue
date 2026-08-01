@@ -306,3 +306,103 @@ async function submit() {
   .al-main { place-items: start center; padding-top: 38px; }
 }
 </style>
+
+<style scoped>
+.al {
+  font-family: var(--font-ui);
+  background: var(--al-bg);
+}
+
+.al:not(.al--dark) {
+  background-color: #f7f7f8 !important;
+  background-image: none !important;
+}
+
+.al--dark {
+  --al-bg: #000000;
+  --al-surface: #2f2f2f;
+  --al-line: #3d3d3d;
+  --al-soft: #3a3a3a;
+  background: #000000;
+}
+
+.al.al--dark {
+  background-color: #000000 !important;
+  background-image: none !important;
+}
+
+.al-topbar {
+  min-height: 60px;
+  padding-inline: 18px;
+  background: var(--al-bg);
+}
+
+.al-back,
+.al-theme {
+  border-radius: 10px;
+}
+
+.al-main {
+  padding: 52px 24px 64px;
+}
+
+.al-panel {
+  width: min(410px, 100%);
+}
+
+.al-mark {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 22px;
+  border-radius: 10px;
+}
+
+.al-head > span {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+
+.al-head h1 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.al-panel :deep(.ant-form-item-label > label) {
+  color: var(--al-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.al-panel :deep(.ant-input-affix-wrapper),
+.al-panel :deep(.ant-input) {
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.al--dark .al-panel :deep(.ant-input-affix-wrapper),
+.al--dark .al-panel :deep(.ant-input) {
+  background: #2f2f2f;
+  border-color: #565656;
+}
+
+.al-submit {
+  height: 40px;
+  border-radius: 10px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.al--dark .al-submit {
+  color: #0d0d0d !important;
+  background: #ececec !important;
+  border-color: #ececec !important;
+}
+
+.al-default,
+.al-footer {
+  font-family: var(--font-ui);
+}
+</style>

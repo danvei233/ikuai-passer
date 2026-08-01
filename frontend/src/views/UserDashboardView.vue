@@ -1245,3 +1245,115 @@ watch(
   .ud-page-head h1 { font-size: 23px; }
 }
 </style>
+
+<style scoped>
+.ud {
+  font-family: var(--font-ui);
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-border: #e5e5e5;
+  --surface-hover: #f7f7f8;
+  --bar-bg: #ffffff;
+}
+
+.ud--dark {
+  --bg: #000000;
+  --surface: #2f2f2f;
+  --surface-border: #3d3d3d;
+  --surface-hover: #3a3a3a;
+  --bar-bg: #000000;
+  --bar-muted: #a3a3a3;
+  --text-1: #ececec;
+  --text-2: #b4b4b4;
+  --text-3: #8a8a8a;
+  --empty-bg: #212121;
+  --ctx-bg: #212121;
+  --addr-border: #3d3d3d;
+  --addr-hover: #3a3a3a;
+  background: #000000;
+}
+
+.ud-bg { display: none; }
+
+.ud-bar {
+  background: var(--bar-bg);
+  border-bottom-color: var(--surface-border);
+  backdrop-filter: none;
+}
+
+.ud-bar-name,
+.ud-page-head h1,
+.ud-card-name { font-weight: 600; }
+
+.ud-bar-eyebrow,
+.ud-page-head span {
+  font-family: var(--font-ui);
+  font-weight: 500;
+  letter-spacing: .04em;
+}
+
+.ud-stat,
+.ud-card,
+.ud-empty,
+.ud-ctx {
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.ud-stat,
+.ud-stat:first-child,
+.ud-stat:last-child {
+  background: var(--surface);
+  color: var(--text-1);
+}
+
+.ud-stat-icon { border-radius: 10px; }
+
+.ud-card:hover { box-shadow: none; }
+
+.ud :deep(.ant-btn),
+.ud :deep(.ant-input),
+.ud :deep(.ant-input-number),
+.ud :deep(.ant-select-selector) {
+  font-family: var(--font-ui);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.ud :deep(.ant-form-item-label > label) {
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ud--dark :deep(.ant-input),
+.ud--dark :deep(.ant-input-affix-wrapper),
+.ud--dark :deep(.ant-input-number),
+.ud--dark :deep(.ant-select-selector),
+.ud--dark :deep(.ant-modal-content) {
+  background: #2f2f2f;
+  border-color: #565656;
+}
+
+.ud--dark :deep(.ant-modal-header),
+.ud--dark :deep(.ant-modal-footer) {
+  background: #2f2f2f;
+  border-color: var(--surface-border);
+}
+
+.ud--dark :deep(.ant-modal-title) {
+  color: #ececec;
+  font-weight: 600;
+}
+
+.ud--dark :deep(.ant-btn-primary) {
+  color: #0d0d0d !important;
+  background: #ececec !important;
+  border-color: #ececec !important;
+}
+
+.ud-addr-value,
+.ud-card-ip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+</style>

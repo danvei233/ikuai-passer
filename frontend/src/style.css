@@ -1,7 +1,9 @@
 :root {
-  --radius-sm: 4px;
-  --radius: 6px;
-  --radius-lg: 8px;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "Helvetica Neue", Arial,
+    "PingFang SC", "Microsoft YaHei", sans-serif;
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 12px;
   --page-bg: #f7f7f8;
   --panel-bg: #ffffff;
   --panel-muted: #f7f7f8;
@@ -9,7 +11,7 @@
   --line-strong: #d2d2d2;
   --text: #0d0d0d;
   --muted: #6b6b6b;
-  --nav-bg: #171717;
+  --nav-bg: #0d0d0d;
   --nav-text: #b4b4b4;
   --brand: #0d0d0d;
   --brand-hover: #262626;
@@ -22,14 +24,14 @@
 }
 
 [data-theme='dark'] {
-  --page-bg: #212121;
+  --page-bg: #000000;
   --panel-bg: #2f2f2f;
-  --panel-muted: #292929;
-  --line: #424242;
+  --panel-muted: #212121;
+  --line: #3d3d3d;
   --line-strong: #565656;
   --text: #ececec;
   --muted: #a3a3a3;
-  --nav-bg: #171717;
+  --nav-bg: #0d0d0d;
   --nav-text: #b4b4b4;
   --brand: #f4f4f4;
   --brand-hover: #ffffff;
@@ -52,9 +54,9 @@ body {
   margin: 0;
   color: var(--text);
   background: var(--page-bg);
-  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--font-ui);
   font-size: 14px;
+  font-weight: 400;
   letter-spacing: 0;
   -webkit-font-smoothing: antialiased;
 }
@@ -86,12 +88,15 @@ select {
 }
 
 .ant-btn {
-  font-weight: 600;
+  font-weight: 400;
+  letter-spacing: 0;
 }
 
-.ant-btn-primary:hover {
-  transform: translateY(-1px);
+.ant-btn-primary {
+  font-weight: 500;
 }
+
+.ant-btn-primary:hover { transform: none; }
 
 .ant-btn-primary {
   color: #ffffff !important;
@@ -126,14 +131,14 @@ select {
 
 .ant-card .ant-card-head-title {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .ant-table-wrapper .ant-table-thead > tr > th {
   color: var(--muted);
   font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: 500;
+  text-transform: none;
 }
 
 .ant-table-wrapper .ant-table-tbody > tr > td,
@@ -147,18 +152,37 @@ select {
 
 .ant-form-item .ant-form-item-label > label {
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .ant-tag {
-  border-radius: 999px;
-  font-weight: 600;
+  border-radius: 8px;
+  font-weight: 500;
 }
 
 .ant-modal .ant-modal-title,
 .ant-drawer .ant-drawer-title {
-  font-weight: 700;
+  font-weight: 600;
+}
+
+.ant-input,
+.ant-input-number,
+.ant-select-selector,
+.ant-picker,
+.ant-btn,
+.ant-segmented {
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+}
+
+.ant-input::placeholder,
+.ant-input-number-input::placeholder {
+  color: var(--muted);
+}
+
+.ant-segmented {
+  font-size: 13px;
 }
 
 .app-shell,
@@ -171,9 +195,9 @@ select {
 }
 
 .public-container {
-  width: min(1180px, calc(100% - 40px));
+  width: min(1120px, calc(100% - 40px));
   margin: 0 auto;
-  padding: 28px 0 48px;
+  padding: 32px 0 56px;
 }
 
 .public-header-bar {
@@ -193,7 +217,8 @@ select {
 }
 
 .public-brand strong {
-  font-size: 17px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .public-brand span,
@@ -210,9 +235,56 @@ select {
 
 .hero-title {
   margin: 0 0 8px;
-  font-size: 30px;
+  font-size: 28px;
   line-height: 1.2;
-  font-weight: 750;
+  font-weight: 600;
+}
+
+.public-shell {
+  color: var(--text);
+}
+
+.public-shell .ant-card,
+.public-shell .ant-alert,
+.public-shell .ant-list {
+  border-color: var(--line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.public-shell .ant-card-head {
+  border-bottom-color: var(--line);
+}
+
+.public-shell .ant-card-head-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.public-shell .ant-statistic-title,
+.public-shell .ant-typography-secondary {
+  color: var(--muted);
+}
+
+[data-theme='dark'] .public-shell {
+  background: #000000;
+}
+
+[data-theme='dark'] .public-shell .ant-card,
+[data-theme='dark'] .public-shell .ant-list {
+  background: #2f2f2f;
+}
+
+[data-theme='dark'] .public-shell .ant-alert {
+  background: #321a20;
+  border-color: #5d2934;
+}
+
+@media (max-width: 640px) {
+  .public-container { width: calc(100% - 24px); padding-top: 22px; }
+  .public-header-bar { align-items: flex-start; }
+  .public-header-bar .ant-space { flex-wrap: wrap; justify-content: flex-end; }
+  .hero-title { font-size: 24px; }
 }
 
 .admin-content,

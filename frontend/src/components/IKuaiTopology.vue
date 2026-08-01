@@ -193,7 +193,7 @@ function portRange(item) {
 }
 
 [data-theme='dark'] .it {
-  --it-bg: #292929;
+  --it-bg: #212121;
   --it-panel: #2f2f2f;
   --it-line: #4a4a4a;
   --it-line-strong: #696969;

@@ -512,3 +512,109 @@ async function submit() {
   .pg-footer { text-align: center; }
 }
 </style>
+
+<style scoped>
+.pg {
+  font-family: var(--font-ui);
+  background: var(--pg-bg);
+}
+
+.pg:not(.pg--dark) {
+  background-color: #f7f7f8 !important;
+  background-image: none !important;
+}
+
+.pg--dark {
+  --pg-bg: #000000;
+  --pg-surface: #2f2f2f;
+  --pg-line: #3d3d3d;
+  --pg-muted: #a3a3a3;
+  --pg-soft: #3a3a3a;
+  --pg-rail: #565656;
+  --pg-nav: #000000;
+  background: #000000;
+}
+
+.pg.pg--dark {
+  background-color: #000000 !important;
+  background-image: none !important;
+}
+
+.pg-nav {
+  background: var(--pg-nav);
+  backdrop-filter: none;
+}
+
+.pg-brand strong,
+.pg-login-head h2,
+.pg-context h1 {
+  font-weight: 600;
+}
+
+.pg-context h1 {
+  font-size: 56px;
+}
+
+.pg-kicker {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+
+.pg-login {
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.pg--dark .pg-login {
+  box-shadow: none;
+}
+
+.pg-login-head > span {
+  font-weight: 500;
+}
+
+.pg-login-head h2 {
+  font-size: 24px;
+}
+
+.pg-login :deep(.ant-form-item-label > label) {
+  color: var(--pg-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pg-login :deep(.ant-input-affix-wrapper),
+.pg-login :deep(.ant-input) {
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.pg--dark .pg-login :deep(.ant-input-affix-wrapper),
+.pg--dark .pg-login :deep(.ant-input) {
+  background: #2f2f2f;
+  border-color: #565656;
+}
+
+.pg-submit {
+  height: 40px;
+  border-radius: 10px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.pg--dark .pg-submit {
+  color: #0d0d0d !important;
+  background: #ececec !important;
+  border-color: #ececec !important;
+}
+
+.pg-route-item > span {
+  border-radius: 10px;
+}
+
+@media (max-width: 860px) {
+  .pg-context h1 { font-size: 42px; }
+}
+</style>

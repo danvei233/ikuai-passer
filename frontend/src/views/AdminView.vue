@@ -56,7 +56,7 @@ const router = useRouter()
 
 /* ── dark mode ── */
 const STORAGE_KEY = 'ikuaipasser_theme'
-const mode = ref('system')
+const mode = ref('dark')
 const systemDark = ref(false)
 let mq = null
 function onMQChange(e) { systemDark.value = e.matches }
@@ -90,6 +90,7 @@ const themeIcon = computed(() => {
   if (mode.value === 'dark') return 'dark'
   return 'system'
 })
+const adminInitial = computed(() => String(state.me.username || 'A').trim().slice(0, 1).toUpperCase())
 
 const sectionMeta = [
   { key: 'dashboard', label: '仪表盘', icon: DashboardOutlined },
@@ -1021,7 +1022,7 @@ function accelerateNameById(accelerateIpId) {
 
 <template>
   <Layout class="av" :class="{ 'av--dark': dark }">
-    <Sider :width="244" :breakpoint="'lg'" :collapsed-width="0" class="av-sider">
+    <Sider :width="260" :breakpoint="'lg'" :collapsed-width="0" class="av-sider">
       <div class="av-brand">
         <img src="/favicon.svg" alt="" class="av-brand-logo" />
         <div>
@@ -1036,6 +1037,25 @@ function accelerateNameById(accelerateIpId) {
         :items="menuItems"
         @click="({ key }) => routeTo(key)"
       />
+      <div class="av-sidebar-account">
+        <div class="av-account-main">
+          <span class="av-account-avatar">{{ adminInitial }}</span>
+          <div>
+            <strong>{{ state.me.username }}</strong>
+            <span>管理员账户</span>
+          </div>
+        </div>
+        <div class="av-account-actions">
+          <button class="av-theme-btn" @click="cycleTheme" :title="mode === 'system' ? '跟随系统' : mode === 'light' ? '亮色模式' : '暗色模式'">
+            <BulbOutlined v-if="themeIcon === 'light'" />
+            <StarOutlined v-else-if="themeIcon === 'dark'" />
+            <DesktopOutlined v-else />
+          </button>
+          <Button type="text" @click="logout" title="退出登录" aria-label="退出登录">
+            <template #icon><DisconnectOutlined /></template>
+          </Button>
+        </div>
+      </div>
     </Sider>
 
     <Layout class="av-right">
@@ -1045,14 +1065,13 @@ function accelerateNameById(accelerateIpId) {
           <strong class="av-header-title">{{ currentSectionInfo.label }}</strong>
           <span class="av-header-sub">{{ currentSectionSubtitle }}</span>
         </div>
-        <div class="av-header-right">
+        <div class="av-mobile-actions">
           <button class="av-theme-btn" @click="cycleTheme" :title="mode === 'system' ? '跟随系统' : mode === 'light' ? '亮色模式' : '暗色模式'">
             <BulbOutlined v-if="themeIcon === 'light'" />
             <StarOutlined v-else-if="themeIcon === 'dark'" />
             <DesktopOutlined v-else />
           </button>
-          <Tag>{{ state.me.username }}</Tag>
-          <Button @click="logout" title="退出登录" aria-label="退出登录">
+          <Button type="text" @click="logout" title="退出登录" aria-label="退出登录">
             <template #icon><DisconnectOutlined /></template>
           </Button>
         </div>
@@ -1957,6 +1976,350 @@ function accelerateNameById(accelerateIpId) {
 </style>
 
 <style scoped>
+/* ChatGPT-inspired workspace polish */
+.av {
+  --gpt-sidebar: #0d0d0d;
+  --gpt-main: #f7f7f8;
+  --gpt-panel: #ffffff;
+  --gpt-panel-hover: #f1f1f1;
+  --gpt-border: #e5e5e5;
+  --gpt-text: #0d0d0d;
+  --gpt-muted: #6b6b6b;
+  background: var(--gpt-main);
+}
+
+.av--dark {
+  --gpt-main: #000000;
+  --gpt-panel: #2f2f2f;
+  --gpt-panel-hover: #3a3a3a;
+  --gpt-border: rgba(255, 255, 255, 0.09);
+  --gpt-text: #ececec;
+  --gpt-muted: #b4b4b4;
+}
+
+.av :deep(.av-sider),
+.av :deep(.av-sider .ant-layout-sider-children) {
+  background: var(--gpt-sidebar) !important;
+}
+
+.av :deep(.av-sider .ant-layout-sider-children) {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+}
+
+.av-brand {
+  min-height: 62px;
+  padding: 10px 12px 14px;
+  border: 0;
+  gap: 10px;
+}
+
+.av-brand-logo {
+  width: 28px;
+  height: 28px;
+}
+
+.av-brand-name {
+  color: #f7f7f8;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.av-brand-sub {
+  margin-top: 1px;
+  color: #8f8f8f;
+  font-size: 10px;
+}
+
+.av :deep(.ant-menu-dark) {
+  padding: 4px 0;
+  flex: 1;
+  background: transparent;
+  border: 0;
+}
+
+.av :deep(.ant-menu-dark .ant-menu-item) {
+  height: 44px;
+  margin: 2px 0;
+  padding-inline: 13px !important;
+  color: #d0d0d0;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.av :deep(.ant-menu-dark .ant-menu-item:hover) {
+  color: #ffffff;
+  background: #212121;
+}
+
+.av :deep(.ant-menu-dark .ant-menu-item-selected) {
+  color: #ffffff;
+  background: #2f2f2f;
+}
+
+.av :deep(.ant-menu-dark .ant-menu-item .anticon) {
+  color: inherit;
+  font-size: 16px;
+}
+
+.av-sidebar-account {
+  margin-top: 8px;
+  padding: 9px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #ececec;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.av-account-main {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.av-account-avatar {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: #0d0d0d;
+  background: #ececec;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.av-account-main > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.av-account-main strong {
+  overflow: hidden;
+  color: #ececec;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.av-account-main span:not(.av-account-avatar) {
+  color: #8f8f8f;
+  font-size: 9px;
+}
+
+.av-account-actions {
+  display: flex;
+  align-items: center;
+}
+
+.av-account-actions .av-theme-btn,
+.av-account-actions :deep(.ant-btn) {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+  color: #b4b4b4;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+
+.av-account-actions .av-theme-btn:hover,
+.av-account-actions :deep(.ant-btn:hover) {
+  color: #ffffff !important;
+  background: #2f2f2f !important;
+}
+
+.av-right {
+  min-width: 0;
+  background: var(--gpt-main);
+}
+
+.av-header {
+  min-height: 70px;
+  padding: 0 28px;
+  background: color-mix(in srgb, var(--gpt-main) 94%, transparent);
+  border-color: var(--gpt-border);
+  backdrop-filter: blur(16px);
+}
+
+.av-header-kicker {
+  color: var(--gpt-muted);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.av-header-title {
+  color: var(--gpt-text);
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.av-header-sub {
+  color: var(--gpt-muted);
+  font-size: 11px;
+}
+
+.av-mobile-actions {
+  display: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.av-mobile-actions .av-theme-btn,
+.av-mobile-actions :deep(.ant-btn) {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--gpt-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+}
+
+.av-content {
+  padding: 28px;
+  background: var(--gpt-main);
+}
+
+.av :deep(.section-card),
+.av :deep(.dashboard-panel),
+.av :deep(.metric-card) {
+  background: var(--gpt-panel);
+  border-color: var(--gpt-border);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.av :deep(.section-card .ant-card-body) {
+  padding: 22px;
+}
+
+.av :deep(.metric-card) {
+  min-height: 108px;
+  padding: 18px;
+}
+
+.av :deep(.metric-icon) {
+  border-radius: 10px;
+}
+
+.av :deep(.section-toolbar) {
+  margin-bottom: 20px;
+}
+
+.av :deep(.section-toolbar-left h2),
+.av :deep(.panel-head h2) {
+  color: var(--gpt-text);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.av :deep(.section-toolbar-left p),
+.av :deep(.panel-head p),
+.av :deep(.muted-cell) {
+  color: var(--gpt-muted);
+}
+
+.av :deep(.ant-btn),
+.av :deep(.ant-input),
+.av :deep(.ant-input-affix-wrapper),
+.av :deep(.ant-input-number),
+.av :deep(.ant-select-selector),
+.av :deep(.ant-segmented) {
+  border-radius: 10px !important;
+}
+
+.av--dark :deep(.ant-btn-default),
+.av--dark :deep(.ant-input),
+.av--dark :deep(.ant-input-affix-wrapper),
+.av--dark :deep(.ant-input-number),
+.av--dark :deep(.ant-select-selector) {
+  background: #2f2f2f !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.av--dark :deep(.ant-btn-default:hover),
+.av--dark :deep(.ant-input:hover),
+.av--dark :deep(.ant-input-affix-wrapper:hover),
+.av--dark :deep(.ant-select-selector:hover) {
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+.av--dark :deep(.ant-segmented) {
+  padding: 3px;
+  background: #171717;
+}
+
+.av--dark :deep(.ant-segmented-item-selected) {
+  background: #3a3a3a;
+  box-shadow: none;
+}
+
+.av :deep(.ant-table-wrapper) {
+  border-color: var(--gpt-border);
+  border-radius: 12px;
+}
+
+.av--dark :deep(.ant-table-wrapper .ant-table),
+.av--dark :deep(.ant-table-wrapper .ant-table-thead > tr > th),
+.av--dark :deep(.ant-table-wrapper .ant-table-tbody > tr > td) {
+  background: #2f2f2f;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.av--dark :deep(.ant-table-wrapper .ant-table-thead > tr > th) {
+  color: #b4b4b4;
+  background: #292929;
+}
+
+.av--dark :deep(.ant-table-wrapper .ant-table-tbody > tr:hover > td) {
+  background: #3a3a3a !important;
+}
+
+.av--dark :deep(.settings-preview-card .ant-card-head),
+.av--dark :deep(.ant-card-head) {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.av--dark :deep(.it-summary),
+.av--dark :deep(.it-lane),
+.av--dark :deep(.rt-overview),
+.av--dark :deep(.rt-node-lane) {
+  background: #292929;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.av--dark :deep(.it-router-node),
+.av--dark :deep(.it-accelerate-node),
+.av--dark :deep(.rt-card) {
+  background: #2f2f2f;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+@media (max-width: 992px) {
+  .av-mobile-actions { display: flex; }
+}
+
+@media (max-width: 768px) {
+  .av-header { min-height: 62px; padding: 10px 14px; }
+  .av-content { padding: 14px; }
+  .av :deep(.section-card .ant-card-body) { padding: 16px; }
+}
+</style>
+
+<style scoped>
 .av {
   min-height: 100vh;
   background: #f7f7f8;
@@ -2210,5 +2573,155 @@ function accelerateNameById(accelerateIpId) {
   .av-header-right :deep(.ant-tag) {
     display: none;
   }
+}
+</style>
+
+<style scoped>
+/* Final workspace tokens override the legacy page rules above. */
+.av { background: var(--gpt-main, #f7f7f8); }
+.av--dark { background: #000000; }
+.av .av-brand { min-height: 62px; padding: 10px 12px 14px; border: 0; }
+.av .av-brand-logo { width: 28px; height: 28px; }
+.av .av-brand-name { color: #f7f7f8; font-size: 15px; font-weight: 700; }
+.av .av-brand-sub { color: #8f8f8f; font-size: 10px; }
+.av :deep(.av-sider .ant-menu-dark .ant-menu-item) {
+  height: 44px;
+  margin: 2px 0;
+  padding-inline: 13px !important;
+  color: #d0d0d0;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.av :deep(.av-sider .ant-menu-dark .ant-menu-item:hover) { color: #fff; background: #212121; }
+.av :deep(.av-sider .ant-menu-dark .ant-menu-item-selected) { color: #fff; background: #2f2f2f; }
+.av .av-sidebar-account { margin-top: 8px; padding: 9px 8px; border-top-color: rgba(255,255,255,.08); }
+.av .av-header { min-height: 70px; padding: 0 28px; background: color-mix(in srgb, var(--gpt-main, #f7f7f8) 94%, transparent); border-color: var(--gpt-border, #e5e5e5); }
+.av .av-header-title { color: var(--gpt-text, #0d0d0d); font-size: 19px; font-weight: 650; }
+.av .av-header-kicker { color: var(--gpt-muted, #6b6b6b); font-size: 9px; letter-spacing: .04em; }
+.av .av-header-sub { color: var(--gpt-muted, #6b6b6b); font-size: 11px; }
+.av .av-content { padding: 28px; background: var(--gpt-main, #f7f7f8); }
+.av .av-mobile-actions { display: none; }
+.av--dark .av-header { background: #000000; border-color: rgba(255,255,255,.09); }
+.av--dark .av-content { background: #000000; }
+.av--dark :deep(.ant-card),
+.av--dark :deep(.dashboard-panel),
+.av--dark :deep(.metric-card) { background: #2f2f2f; border-color: rgba(255,255,255,.09); box-shadow: none; }
+.av--dark :deep(.ant-table-wrapper .ant-table),
+.av--dark :deep(.ant-table-wrapper .ant-table-thead > tr > th),
+.av--dark :deep(.ant-table-wrapper .ant-table-tbody > tr > td) { background: #2f2f2f; border-color: rgba(255,255,255,.08); }
+.av--dark :deep(.ant-table-wrapper .ant-table-thead > tr > th) { background: #292929; color: #b4b4b4; }
+.av--dark :deep(.ant-table-wrapper .ant-table-tbody > tr:hover > td) { background: #3a3a3a !important; }
+.av--dark :deep(.ant-input),
+.av--dark :deep(.ant-input-affix-wrapper),
+.av--dark :deep(.ant-input-number),
+.av--dark :deep(.ant-select-selector),
+.av--dark :deep(.ant-btn-default) { background: #2f2f2f !important; border-color: rgba(255,255,255,.12) !important; }
+.av--dark :deep(.ant-segmented) { background: #171717; border-radius: 10px; }
+.av--dark :deep(.ant-segmented-item-selected) { background: #3a3a3a; box-shadow: none; }
+.av--dark :deep(.it-summary),
+.av--dark :deep(.it-lane),
+.av--dark :deep(.rt-overview),
+.av--dark :deep(.rt-node-lane) { background: #212121; border-color: rgba(255,255,255,.08); }
+.av--dark :deep(.it-router-node),
+.av--dark :deep(.it-accelerate-node),
+.av--dark :deep(.rt-card) { background: #2f2f2f; border-color: rgba(255,255,255,.1); }
+
+@media (max-width: 992px) { .av .av-mobile-actions { display: flex; } }
+@media (max-width: 768px) {
+  .av .av-header { min-height: 62px; padding: 10px 14px; }
+  .av .av-content { padding: 14px; }
+}
+</style>
+
+<style scoped>
+/* Keep the workspace controls quiet and text-first, matching the ChatGPT UI rhythm. */
+.av,
+.av :deep(.ant-app),
+.av :deep(.ant-layout),
+.av :deep(.ant-card),
+.av :deep(.ant-table),
+.av :deep(.ant-btn),
+.av :deep(.ant-input),
+.av :deep(.ant-select),
+.av :deep(.ant-segmented) {
+  font-family: var(--font-ui);
+}
+
+.av .av-header-title {
+  font-weight: 600;
+}
+
+.av :deep(.ant-card-head-title),
+.av :deep(.panel-head h3),
+.av :deep(.section-toolbar h2),
+.av :deep(.topology-title) {
+  font-weight: 600;
+}
+
+.av :deep(.ant-btn) {
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 400;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.av :deep(.ant-btn-primary) {
+  font-weight: 500;
+}
+
+.av :deep(.ant-input),
+.av :deep(.ant-input-affix-wrapper),
+.av :deep(.ant-input-number),
+.av :deep(.ant-select-selector),
+.av :deep(.ant-picker) {
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.av :deep(.ant-form-item .ant-form-item-label > label) {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.av :deep(.ant-table-wrapper .ant-table-thead > tr > th) {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.av :deep(.ant-tag) {
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.av :deep(.ant-segmented) {
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.av :deep(.ant-segmented-item) {
+  min-height: 30px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.av :deep(.ant-modal .ant-modal-title),
+.av :deep(.ant-drawer .ant-drawer-title) {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.av :deep(.it),
+.av :deep(.rt) {
+  font-family: var(--font-ui);
+}
+
+.av :deep(.it-node-title strong),
+.av :deep(.rt-card-head strong),
+.av :deep(.rt-card-title) {
+  font-weight: 500;
 }
 </style>
