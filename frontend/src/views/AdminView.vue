@@ -49,6 +49,14 @@ import {
   buildAdminMappingCreatePayload,
   buildAdminMappingUpdatePayload,
 } from '../contracts/portMappings'
+import {
+  buildAccelerateIPPayload,
+  buildInstancePayload,
+  buildNodeAccelerateIPsPayload,
+  buildNodePayload,
+  buildRouterPayload,
+  buildServicePayload,
+} from '../contracts/adminResources'
 
 const { Header, Sider, Content } = Layout
 const route = useRoute()
@@ -471,7 +479,7 @@ async function openDrawer(type, item) {
     return
   }
 
-  if (type === 'router') Object.assign(routerForm, item)
+  if (type === 'router') Object.assign(routerForm, buildRouterPayload(item))
   if (type === 'accelerate') {
     if (!state.routers.length) {
       try {
@@ -481,22 +489,21 @@ async function openDrawer(type, item) {
         setMessage('error', apiError(error))
       }
     }
-    if (item) Object.assign(accelerateForm, item)
+    if (item) Object.assign(accelerateForm, buildAccelerateIPPayload(item))
   }
   if (type === 'node') {
-    Object.assign(nodeForm, item)
+    Object.assign(nodeForm, buildNodePayload(item))
     try {
       await loadNodeDrawerLinks(item.id)
     } catch (error) {
       setMessage('error', apiError(error))
     }
   }
-  if (type === 'instance') Object.assign(instanceForm, item, { node_id: item.node_id })
-  if (type === 'service') Object.assign(serviceForm, item, {
-    instance_id: item.instance_id,
-    internal_port: item.internal_port,
+  if (type === 'instance') Object.assign(instanceForm, buildInstancePayload(item))
+  if (type === 'service') Object.assign(serviceForm, buildServicePayload({
+    ...item,
     host_mapped_port: item.host_mapped_port || undefined,
-  })
+  }))
   if (type === 'mapping') Object.assign(mappingForm, {
     service_record_id: item.service_record_id,
     accelerate_ip_id: item.accelerate_ip_id,
@@ -593,7 +600,17 @@ async function loadNodeDrawerLinks(nodeId) {
     return
   }
   const response = await api.get(`/api/admin/nodes/${nodeId}/accelerate-ips`)
-  nodeDrawerLinks.value = (extractData(response).items || []).map((item) => ({ ...item }))
+  nodeDrawerLinks.value = (extractData(response).items || []).map((item) => ({
+    accelerate_ip_id: item.accelerate_ip_id,
+    name: item.name,
+    line_field: item.line_field,
+    display_address: item.display_address,
+    router_id: item.router_id,
+    router_name: item.router_name,
+    default_visible: item.default_visible,
+    enabled: item.enabled,
+    visible: item.visible,
+  }))
 }
 
 async function fetchXiaoheiConfig() {
@@ -641,7 +658,7 @@ function normalizeAcceleratePayload() {
     throw new Error('请选择所属 iKuai')
   }
   return {
-    ...accelerateForm,
+    ...buildAccelerateIPPayload(accelerateForm),
     ikuai_router_id: Number(accelerateForm.ikuai_router_id),
     port_range_start: Number(accelerateForm.port_range_start || 20000),
     port_range_end: Number(accelerateForm.port_range_end || 60000),
@@ -650,14 +667,14 @@ function normalizeAcceleratePayload() {
 
 function normalizeInstancePayload() {
   return {
-    ...instanceForm,
+    ...buildInstancePayload(instanceForm),
     node_id: Number(instanceForm.node_id),
   }
 }
 
 function normalizeServicePayload() {
   return {
-    ...serviceForm,
+    ...buildServicePayload(serviceForm),
     instance_id: Number(serviceForm.instance_id),
     internal_port: Number(serviceForm.internal_port),
     host_mapped_port: serviceForm.host_mapped_port ? Number(serviceForm.host_mapped_port) : null,
@@ -687,8 +704,8 @@ async function submitDrawer() {
   try {
     const configs = {
       router: {
-        create: () => api.post('/api/admin/ikuai-routers', routerForm),
-        update: () => api.put(`/api/admin/ikuai-routers/${ui.editingId}`, routerForm),
+        create: () => api.post('/api/admin/ikuai-routers', buildRouterPayload(routerForm)),
+        update: () => api.put(`/api/admin/ikuai-routers/${ui.editingId}`, buildRouterPayload(routerForm)),
         refresh: fetchRouters,
       },
       accelerate: {
@@ -697,8 +714,8 @@ async function submitDrawer() {
         refresh: async () => Promise.all([fetchRouters(), fetchAccelerateIPs()]),
       },
       node: {
-        create: () => api.post('/api/admin/nodes', nodeForm),
-        update: () => api.put(`/api/admin/nodes/${ui.editingId}`, nodeForm),
+        create: () => api.post('/api/admin/nodes', buildNodePayload(nodeForm)),
+        update: () => api.put(`/api/admin/nodes/${ui.editingId}`, buildNodePayload(nodeForm)),
         refresh: fetchResourceTopology,
       },
       instance: {
@@ -721,13 +738,10 @@ async function submitDrawer() {
     const action = configs[ui.drawerType]
     await (ui.editingId ? action.update() : action.create())
     if (ui.drawerType === 'node' && ui.editingId) {
-      await api.put(`/api/admin/nodes/${ui.editingId}/accelerate-ips`, {
-        items: nodeDrawerLinks.value.map((item) => ({
-          accelerate_ip_id: item.accelerate_ip_id,
-          enabled: item.enabled,
-          visible: item.visible,
-        })),
-      })
+      await api.put(
+        `/api/admin/nodes/${ui.editingId}/accelerate-ips`,
+        buildNodeAccelerateIPsPayload(nodeDrawerLinks.value),
+      )
     }
     await action.refresh()
     closeDrawer()

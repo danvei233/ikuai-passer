@@ -59,3 +59,41 @@ func TestBindJSONRejectsUserMappingIDOnCreate(t *testing.T) {
 		t.Fatal("expected server-generated mapping id to be rejected in create body")
 	}
 }
+
+func TestBindJSONRejectsResourceIDsOnNodeUpdates(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name string
+		body string
+		bind func(*gin.Context) error
+	}{
+		{
+			name: "node update",
+			body: `{"id":9,"name":"node","host_ip":"10.0.0.2","enabled":true}`,
+			bind: func(ctx *gin.Context) error {
+				_, err := bindJSON[dto.UpdateNodeReq](ctx)
+				return err
+			},
+		},
+		{
+			name: "node accelerate IP relation update",
+			body: `{"items":[{"id":9,"accelerate_ip_id":2,"enabled":true,"visible":true}]}`,
+			bind: func(ctx *gin.Context) error {
+				_, err := bindJSON[dto.UpdateNodeAccelerateIPsReq](ctx)
+				return err
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest(http.MethodPut, "/api/admin/nodes/1", strings.NewReader(tt.body))
+			ctx.Request.Header.Set("Content-Type", "application/json")
+			if err := tt.bind(ctx); err == nil {
+				t.Fatal("expected server-generated id to be rejected")
+			}
+		})
+	}
+}
