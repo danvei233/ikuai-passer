@@ -58,8 +58,7 @@ type listParam struct {
 	Order   string `json:"ORDER"`
 }
 
-type dnatUpsertParam struct {
-	ID         string `json:"id,omitempty"`
+type dnatRuleParam struct {
 	Comment    string `json:"comment"`
 	Enabled    string `json:"enabled"`
 	Interface  string `json:"interface"`
@@ -70,19 +69,25 @@ type dnatUpsertParam struct {
 	WanPort    string `json:"wan_port"`
 }
 
+type dnatCreateParam = dnatRuleParam
+
+type dnatUpdateParam struct {
+	ID string `json:"id"`
+	dnatRuleParam
+}
+
 type deleteParam struct {
 	ID string `json:"id"`
 }
 
 type responseEnvelope struct {
-	HTTPStatus int             `json:"-"`
-	Code       *int            `json:"code"`
-	Message    string          `json:"message"`
-	Results    *responseData   `json:"results"`
-	RowID      json.RawMessage `json:"rowid"`
-	Result     *int            `json:"Result"`
-	ErrMsg     string          `json:"ErrMsg"`
-	Data       *responseData   `json:"Data"`
+	HTTPStatus int           `json:"-"`
+	Code       *int          `json:"code"`
+	Message    string        `json:"message"`
+	Results    *responseData `json:"results"`
+	Result     *int          `json:"Result"`
+	ErrMsg     string        `json:"ErrMsg"`
+	Data       *responseData `json:"Data"`
 }
 
 type responseData struct {
@@ -166,21 +171,6 @@ func (e *responseEnvelope) DataPayload() json.RawMessage {
 		return e.Data.Data
 	}
 	return nil
-}
-
-func (e *responseEnvelope) RowIDString() string {
-	if e == nil || len(e.RowID) == 0 {
-		return ""
-	}
-	var asString string
-	if err := json.Unmarshal(e.RowID, &asString); err == nil {
-		return asString
-	}
-	var asInt int
-	if err := json.Unmarshal(e.RowID, &asInt); err == nil {
-		return strconv.Itoa(asInt)
-	}
-	return ""
 }
 
 func (r dnatRule) toRemote() RemotePortMapping {

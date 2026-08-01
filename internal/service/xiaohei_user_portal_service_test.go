@@ -114,6 +114,34 @@ func TestUserCreateAccelerateMappingCreatesLocalMapping(t *testing.T) {
 	if serviceRecord.HostMappedPort == nil || *serviceRecord.HostMappedPort != 31000 {
 		t.Fatalf("expected host mapped port from sport, got %+v", serviceRecord.HostMappedPort)
 	}
+
+	secondPreferred := 45002
+	second, err := svc.CreateAccelerateMapping(context.Background(), "user-token", CreateUserAccelerateMappingReq{
+		VPSID:                 8,
+		AccelerateIPID:        graph.AccelerateIP.ID,
+		SourcePortMappingID:   990,
+		Name:                  "mc-second",
+		PreferredExternalPort: &secondPreferred,
+	})
+	if err != nil {
+		t.Fatalf("second CreateAccelerateMapping() error = %v", err)
+	}
+	if second.MappingID == result.MappingID {
+		t.Fatalf("same VPS must create a new mapping id, got %d", second.MappingID)
+	}
+	if second.Address.Address != "speed.example.com:45002" {
+		t.Fatalf("unexpected second address %q", second.Address.Address)
+	}
+
+	var mappingCount int64
+	if err := deps.DB.Model(&entity.PortMapping{}).
+		Where("instance_id = ?", graph.Instance.ID).
+		Count(&mappingCount).Error; err != nil {
+		t.Fatalf("count mappings error = %v", err)
+	}
+	if mappingCount != 2 {
+		t.Fatalf("same VPS mapping count = %d, want 2", mappingCount)
+	}
 }
 
 func TestUserCreateAccelerateMappingLevel1UsesSourceSport(t *testing.T) {

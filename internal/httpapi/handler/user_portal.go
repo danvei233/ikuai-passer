@@ -83,7 +83,7 @@ func (h *APIHandler) userCreateAccelerateMapping(ctx *gin.Context) {
 		handleError(ctx, err)
 		return
 	}
-	response.OK(ctx, result)
+	response.Created(ctx, result)
 }
 
 func (h *APIHandler) userUpdateAccelerateMapping(ctx *gin.Context) {

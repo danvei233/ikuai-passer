@@ -1,9 +1,25 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref, watch, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
-import { CopyOutlined, DeleteOutlined, EditOutlined, LogoutOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import {
+  CloudServerOutlined,
+  BulbOutlined,
+  CopyOutlined,
+  DeleteOutlined,
+  DesktopOutlined,
+  EditOutlined,
+  LinkOutlined,
+  LogoutOutlined,
+  StarOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+} from '@ant-design/icons-vue'
 import { Alert, Button, Form, Input, Modal, Popconfirm, Select, Space, Spin, Tag, message } from 'ant-design-vue'
 import { USER_TOKEN_KEY, apiError, userApi } from '../api'
+import {
+  buildUserMappingCreatePayload,
+  buildUserMappingUpdatePayload,
+} from '../contracts/portMappings'
 
 const router = useRouter()
 const loading = ref(false)
@@ -177,22 +193,24 @@ async function submitAddress() {
   createLoading.value = true
   errorText.value = ''
   try {
-    const payload = {
-      vps_id: selectedMachine.value.vps_id,
-      accelerate_ip_id: Number(createForm.accelerate_ip_id),
-      source_port_mapping_id: Number(createForm.source_port_mapping_id),
-      name: createForm.name || '',
-    }
-    if (createForm.preferred_external_port) {
-      payload.preferred_external_port = Number(createForm.preferred_external_port)
-    }
     if (editingAddress.value) {
-      await userApi.put(`/api/user/accelerate-mappings/${editingAddress.value.mapping_id}`, {
-        ...payload,
-        external_port: Number(createForm.preferred_external_port),
+      const payload = buildUserMappingUpdatePayload({
+        vpsId: selectedMachine.value.vps_id,
+        accelerateIpId: createForm.accelerate_ip_id,
+        sourcePortMappingId: createForm.source_port_mapping_id,
+        name: createForm.name,
+        externalPort: createForm.preferred_external_port,
       })
+      await userApi.put(`/api/user/accelerate-mappings/${editingAddress.value.mapping_id}`, payload)
       message.success('访问地址已保存')
     } else {
+      const payload = buildUserMappingCreatePayload({
+        vpsId: selectedMachine.value.vps_id,
+        accelerateIpId: createForm.accelerate_ip_id,
+        sourcePortMappingId: createForm.source_port_mapping_id,
+        name: createForm.name,
+        preferredExternalPort: createForm.preferred_external_port,
+      })
       await userApi.post('/api/user/accelerate-mappings', payload)
       message.success('访问地址已创建')
     }
@@ -269,13 +287,6 @@ watch(
 
 <template>
   <div class="ud" :class="{ 'ud--dark': dark }">
-    <!-- subtle bg -->
-    <div class="ud-bg" aria-hidden="true">
-      <div class="ud-bg-glow ud-bg-glow--a" />
-      <div class="ud-bg-glow ud-bg-glow--b" />
-    </div>
-
-    <!-- topbar -->
     <header class="ud-bar">
       <div class="ud-row">
         <div class="ud-bar-left">
@@ -287,41 +298,51 @@ watch(
         </div>
         <div class="ud-bar-right">
           <button class="ud-theme-btn" @click="cycleTheme" :title="mode === 'system' ? '跟随系统' : mode === 'light' ? '亮色模式' : '暗色模式'">
-            <svg v-if="themeIcon === 'light'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-            <svg v-else-if="themeIcon === 'dark'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <BulbOutlined v-if="themeIcon === 'light'" />
+            <StarOutlined v-else-if="themeIcon === 'dark'" />
+            <DesktopOutlined v-else />
           </button>
-          <Button :loading="loading" @click="load" class="ud-bar-btn">
+          <Button :loading="loading" @click="load" class="ud-bar-btn" title="刷新" aria-label="刷新">
             <template #icon><ReloadOutlined /></template>
-            刷新
           </Button>
-          <Button @click="logout" class="ud-bar-btn">
+          <Button @click="logout" class="ud-bar-btn" title="退出登录" aria-label="退出登录">
             <template #icon><LogoutOutlined /></template>
-            退出
           </Button>
         </div>
       </div>
     </header>
 
-    <!-- main -->
     <main class="ud-main">
       <div class="ud-row">
         <Alert v-if="errorText" type="error" show-icon :message="errorText" style="margin-bottom:16px" />
 
         <Spin :spinning="loading">
-          <!-- stats -->
+          <div class="ud-page-head">
+            <div>
+              <span>USER WORKSPACE</span>
+              <h1>访问地址</h1>
+              <p>所有机器与公网入口</p>
+            </div>
+            <div class="ud-online"><i /> 服务在线</div>
+          </div>
+
           <div class="ud-stats">
             <div class="ud-stat">
-              <span class="ud-stat-label">机器</span>
-              <strong class="ud-stat-value">{{ machines.length }}</strong>
+              <span class="ud-stat-icon"><CloudServerOutlined /></span>
+              <div>
+                <span class="ud-stat-label">机器</span>
+                <strong class="ud-stat-value">{{ machines.length }}</strong>
+              </div>
             </div>
             <div class="ud-stat">
-              <span class="ud-stat-label">可用地址</span>
-              <strong class="ud-stat-value">{{ addressCount }}</strong>
+              <span class="ud-stat-icon ud-stat-icon--cyan"><LinkOutlined /></span>
+              <div>
+                <span class="ud-stat-label">可用地址</span>
+                <strong class="ud-stat-value">{{ addressCount }}</strong>
+              </div>
             </div>
           </div>
 
-          <!-- machine list -->
           <div v-if="machines.length" class="ud-machines">
             <div v-for="item in machines" :key="item.vps_id" class="ud-card">
               <div class="ud-card-head">
@@ -391,7 +412,6 @@ watch(
           </div>
         </Spin>
 
-        <!-- create / edit modal -->
         <Modal
           v-model:open="createOpen"
           :title="dialogTitle"
@@ -457,16 +477,16 @@ watch(
   --surface: #ffffff;
   --surface-border: #ebedf2;
   --surface-hover: #f8f9fb;
-  --bar-bg: #0f172a;
+  --bar-bg: #171717;
   --bar-text: #e2e8f0;
   --bar-muted: #64748b;
-  --text-1: #0f172a;
+  --text-1: #0d0d0d;
   --text-2: #475569;
   --text-3: #94a3b8;
-  --glow-a: rgba(124,58,237,.06);
-  --glow-b: rgba(59,130,246,.05);
-  --stat-bg: linear-gradient(135deg, #7c3aed, #6d28d9);
-  --stat-bg2: linear-gradient(135deg, #2563eb, #1d4ed8);
+  --glow-a: transparent;
+  --glow-b: transparent;
+  --stat-bg: #0d0d0d;
+  --stat-bg2: #3f5fc7;
   --empty-bg: #f8f9fb;
   --ctx-bg: #f8f9fb;
   --addr-border: #f1f5f9;
@@ -484,8 +504,8 @@ watch(
 /* dark */
 .ud--dark {
   --bg: #0b0f1a;
-  --surface: #141926;
-  --surface-border: #1e2740;
+  --surface: #2f2f2f;
+  --surface-border: #424242;
   --surface-hover: #1a2035;
   --bar-bg: #0a0e18;
   --bar-text: #e2e8f0;
@@ -493,13 +513,13 @@ watch(
   --text-1: #e8ecf4;
   --text-2: #8b95aa;
   --text-3: #4e5a70;
-  --glow-a: rgba(124,58,237,.08);
-  --glow-b: rgba(59,130,246,.06);
-  --stat-bg: linear-gradient(135deg, #6d28d9, #5b21b6);
-  --stat-bg2: linear-gradient(135deg, #1d4ed8, #1e40af);
+  --glow-a: transparent;
+  --glow-b: transparent;
+  --stat-bg: #ececec;
+  --stat-bg2: #8297e8;
   --empty-bg: #111728;
   --ctx-bg: #111728;
-  --addr-border: #1e2740;
+  --addr-border: #424242;
   --addr-hover: #1a2035;
 }
 
@@ -888,5 +908,340 @@ watch(
   .ud-stat-value {
     font-size: 26px;
   }
+}
+</style>
+
+<style scoped>
+.ud {
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-border: #e5e5e5;
+  --surface-hover: #f7f7f8;
+  --bar-bg: rgba(255, 255, 255, 0.95);
+  --bar-text: #0d0d0d;
+  --bar-muted: #6b6b6b;
+  --text-1: #0d0d0d;
+  --text-2: #5d5d5d;
+  --text-3: #8a8a8a;
+  --empty-bg: #f7f7f8;
+  --ctx-bg: #f7f7f8;
+  --addr-border: #ececec;
+  --addr-hover: #f7f7f8;
+  background: var(--bg);
+}
+
+.ud--dark {
+  --bg: #212121;
+  --surface: #2f2f2f;
+  --surface-border: #424242;
+  --surface-hover: #383838;
+  --bar-bg: rgba(33, 33, 33, 0.95);
+  --bar-text: #ececec;
+  --bar-muted: #a3a3a3;
+  --text-1: #ececec;
+  --text-2: #b4b4b4;
+  --text-3: #8a8a8a;
+  --empty-bg: #292929;
+  --ctx-bg: #292929;
+  --addr-border: #424242;
+  --addr-hover: #383838;
+}
+
+.ud-row {
+  width: min(1180px, calc(100% - 48px));
+}
+
+.ud-bar {
+  background: var(--bar-bg);
+  border-bottom: 1px solid var(--surface-border);
+  backdrop-filter: blur(12px);
+}
+
+.ud-bar .ud-row {
+  min-height: 68px;
+}
+
+.ud-bar-logo {
+  width: 30px;
+  height: 30px;
+}
+
+.ud-bar-eyebrow {
+  color: var(--bar-muted);
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0;
+}
+
+.ud-bar-name {
+  color: var(--bar-text);
+  font-size: 15px;
+}
+
+.ud-bar-right {
+  align-items: center;
+}
+
+.ud-bar-btn,
+.ud-theme-btn {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 !important;
+  color: var(--bar-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px !important;
+}
+
+.ud-theme-btn:hover,
+.ud-bar-btn:hover {
+  color: var(--bar-text) !important;
+  background: var(--surface-hover) !important;
+  border-color: var(--surface-border) !important;
+}
+
+.ud-main {
+  padding: 34px 0 56px;
+}
+
+.ud-page-head {
+  margin-bottom: 24px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.ud-page-head > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ud-page-head span {
+  color: #0d0d0d;
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.ud--dark .ud-page-head span {
+  color: #ececec;
+}
+
+.ud-page-head h1 {
+  margin: 0;
+  color: var(--text-1);
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+.ud-page-head p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.ud-online {
+  padding-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.ud-online i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2f9e44;
+  box-shadow: 0 0 0 3px rgba(47, 158, 68, 0.12);
+}
+
+.ud-stats {
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.ud-stat,
+.ud-stat:first-child,
+.ud-stat:last-child {
+  min-height: 102px;
+  padding: 18px 20px;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  color: var(--text-1);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.ud-stat:hover {
+  transform: none;
+  border-color: color-mix(in srgb, var(--text-3) 55%, var(--surface-border));
+}
+
+.ud-stat-icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: #0d0d0d;
+  background: #ececec;
+  border-radius: 6px;
+  font-size: 18px;
+}
+
+.ud-stat-icon--cyan {
+  color: #3f5fc7;
+  background: #edf0fb;
+}
+
+.ud--dark .ud-stat-icon {
+  color: #ececec;
+  background: #3a3a3a;
+}
+
+.ud--dark .ud-stat-icon--cyan {
+  color: #aebeff;
+  background: #30364a;
+}
+
+.ud-stat > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ud-stat-label {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.ud-stat-value {
+  color: var(--text-1);
+  font-size: 28px;
+  line-height: 1.05;
+}
+
+.ud-machines {
+  grid-template-columns: repeat(auto-fill, minmax(450px, 1fr));
+  gap: 14px;
+}
+
+.ud-card {
+  border-color: var(--surface-border);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.ud-card:hover {
+  border-color: color-mix(in srgb, var(--text-3) 55%, var(--surface-border));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.07);
+}
+
+.ud-card-head {
+  min-height: 76px;
+  padding: 16px 18px;
+  align-items: center;
+  border-color: var(--surface-border);
+}
+
+.ud-card-name {
+  color: var(--text-1);
+  font-size: 15px;
+}
+
+.ud-card-ip {
+  color: var(--text-3);
+}
+
+.ud-card-actions {
+  gap: 8px;
+}
+
+.ud-addr {
+  padding: 14px 18px;
+  border-color: var(--addr-border);
+}
+
+.ud-addr-name {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.ud-addr-value {
+  color: var(--text-1);
+  font-size: 16px;
+}
+
+.ud-card-empty,
+.ud-empty {
+  color: var(--text-3);
+  background: var(--empty-bg);
+}
+
+.ud-empty {
+  border-radius: 8px;
+}
+
+.ud-ctx {
+  border-radius: 6px;
+}
+
+@media (max-width: 768px) {
+  .ud-bar .ud-row {
+    padding: 10px 0;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .ud-bar-right {
+    width: auto;
+  }
+
+  .ud-bar-right .ud-bar-btn {
+    flex: 0 0 36px;
+  }
+
+  .ud-row {
+    width: calc(100% - 24px);
+  }
+
+  .ud-main {
+    padding-top: 24px;
+  }
+
+  .ud-page-head {
+    align-items: flex-start;
+  }
+
+  .ud-machines {
+    grid-template-columns: 1fr;
+  }
+
+  .ud-card-head {
+    align-items: stretch;
+  }
+
+  .ud-card-info {
+    text-align: left;
+  }
+}
+
+@media (max-width: 480px) {
+  .ud-bar-text { display: none; }
+  .ud-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ud-stat,
+  .ud-stat:first-child,
+  .ud-stat:last-child { min-height: 88px; padding: 14px; }
+  .ud-stat-icon { display: none; }
+  .ud-stat-value { font-size: 25px; }
+  .ud-page-head h1 { font-size: 23px; }
 }
 </style>

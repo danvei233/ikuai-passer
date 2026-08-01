@@ -166,10 +166,10 @@ func (c *client) ListPortMappings(ctx context.Context) ([]RemotePortMapping, err
 }
 
 func (c *client) CreatePortMapping(ctx context.Context, req CreateRemotePortMappingReq) (*RemotePortMapping, error) {
-	env, err := c.doAuthedCall(ctx, callRequest[dnatUpsertParam]{
+	if _, err := c.doAuthedCall(ctx, callRequest[dnatCreateParam]{
 		FuncName: "dnat",
 		Action:   "add",
-		Param: dnatUpsertParam{
+		Param: dnatCreateParam{
 			Comment:   req.Comment,
 			Enabled:   yesNo(req.Enabled),
 			Interface: req.LineField,
@@ -178,17 +178,15 @@ func (c *client) CreatePortMapping(ctx context.Context, req CreateRemotePortMapp
 			Protocol:  toRemoteProtocol(req.Protocol),
 			WanPort:   strconv.Itoa(req.ExternalPort),
 		},
-	})
-	if err != nil {
+	}); err != nil {
 		return nil, err
 	}
 
-	ruleID := env.RowIDString()
-	if ruleID == "" {
-		ruleID, err = c.findRuleID(ctx, req.LineField, req.TargetIP, req.TargetPort, req.ExternalPort, req.Protocol)
-		if err != nil {
-			return nil, err
-		}
+	// Some iKuai versions return the operation row number rather than the new
+	// DNAT rule ID. Resolve the ID from the rule list using the full unique tuple.
+	ruleID, err := c.findRuleID(ctx, req.LineField, req.TargetIP, req.TargetPort, req.ExternalPort, req.Protocol)
+	if err != nil {
+		return nil, err
 	}
 
 	return &RemotePortMapping{
@@ -210,19 +208,21 @@ func (c *client) UpdatePortMapping(ctx context.Context, ruleID string, req Updat
 		return nil, err
 	}
 
-	param := dnatUpsertParam{
-		ID:         ruleID,
-		Comment:    req.Comment,
-		Enabled:    yesNo(req.Enabled),
-		Interface:  req.LineField,
-		LanAddr:    req.TargetIP,
-		LanAddrInt: existing.LanAddrInt,
-		LanPort:    strconv.Itoa(req.TargetPort),
-		Protocol:   toRemoteProtocol(req.Protocol),
-		WanPort:    strconv.Itoa(req.ExternalPort),
+	param := dnatUpdateParam{
+		ID: ruleID,
+		dnatRuleParam: dnatRuleParam{
+			Comment:    req.Comment,
+			Enabled:    yesNo(req.Enabled),
+			Interface:  req.LineField,
+			LanAddr:    req.TargetIP,
+			LanAddrInt: existing.LanAddrInt,
+			LanPort:    strconv.Itoa(req.TargetPort),
+			Protocol:   toRemoteProtocol(req.Protocol),
+			WanPort:    strconv.Itoa(req.ExternalPort),
+		},
 	}
 
-	if _, err := c.doAuthedCall(ctx, callRequest[dnatUpsertParam]{
+	if _, err := c.doAuthedCall(ctx, callRequest[dnatUpdateParam]{
 		FuncName: "dnat",
 		Action:   "edit",
 		Param:    param,

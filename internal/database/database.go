@@ -76,9 +76,14 @@ func Migrate(db *gorm.DB) error {
 			return err
 		}
 		if err := db.Exec(`
+			DROP INDEX IF EXISTS uk_port_mappings_router_rule;
+		`).Error; err != nil {
+			return err
+		}
+		if err := db.Exec(`
 			CREATE UNIQUE INDEX IF NOT EXISTS uk_port_mappings_router_rule
 			ON port_mappings (ikuai_router_id, ikuai_rule_id)
-			WHERE ikuai_rule_id IS NOT NULL AND ikuai_rule_id <> '';
+			WHERE deleted_at IS NULL AND ikuai_rule_id IS NOT NULL AND ikuai_rule_id <> '';
 		`).Error; err != nil {
 			return err
 		}

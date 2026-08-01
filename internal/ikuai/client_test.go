@@ -29,11 +29,12 @@ type mockIKuai struct {
 	failDelete    bool
 	expireAddOnce bool
 	failRelogin   bool
+	returnedRowID string
 	nextRuleID    int
-	rules         map[string]dnatUpsertParam
+	rules         map[string]dnatUpdateParam
 	lastLogin     loginRequest
-	lastAdd       dnatUpsertParam
-	lastEdit      dnatUpsertParam
+	lastAdd       dnatCreateParam
+	lastEdit      dnatUpdateParam
 	lastDelete    deleteParam
 }
 
@@ -42,7 +43,7 @@ func newMockIKuai(t *testing.T) (*mockIKuai, *httptest.Server) {
 	mock := &mockIKuai{
 		t:          t,
 		nextRuleID: 1,
-		rules:      map[string]dnatUpsertParam{},
+		rules:      map[string]dnatUpdateParam{},
 	}
 	server := httptest.NewServer(http.HandlerFunc(mock.serveHTTP))
 	return mock, server
@@ -137,7 +138,7 @@ func (m *mockIKuai) handleCall(w http.ResponseWriter, r *http.Request) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"Result": 10014, "ErrMsg": "not logged"})
 			return
 		}
-		var param dnatUpsertParam
+		var param dnatCreateParam
 		if err := json.Unmarshal(envelope.Param, &param); err != nil {
 			m.t.Fatalf("decode add param error = %v", err)
 		}
@@ -145,11 +146,17 @@ func (m *mockIKuai) handleCall(w http.ResponseWriter, r *http.Request) {
 		m.lastAdd = param
 		id := m.nextRuleID
 		m.nextRuleID++
-		param.ID = strconv.Itoa(id)
-		m.rules[strconv.Itoa(id)] = param
-		_ = json.NewEncoder(w).Encode(map[string]any{"Result": 10000, "ErrMsg": "", "rowid": id})
+		m.rules[strconv.Itoa(id)] = dnatUpdateParam{
+			ID:            strconv.Itoa(id),
+			dnatRuleParam: param,
+		}
+		rowID := strconv.Itoa(id)
+		if m.returnedRowID != "" {
+			rowID = m.returnedRowID
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"Result": 10000, "ErrMsg": "", "rowid": rowID})
 	case "edit":
-		var param dnatUpsertParam
+		var param dnatUpdateParam
 		if err := json.Unmarshal(envelope.Param, &param); err != nil {
 			m.t.Fatalf("decode edit param error = %v", err)
 		}
@@ -235,6 +242,33 @@ func TestClientAutoLoginAndCreatePortMapping(t *testing.T) {
 	}
 	if remote.RuleID == "" {
 		t.Fatal("expected remote rule id")
+	}
+}
+
+func TestClientCreateIgnoresUnreliableResponseRowID(t *testing.T) {
+	t.Parallel()
+
+	mock, server := newMockIKuai(t)
+	defer server.Close()
+	mock.returnedRowID = "1"
+
+	client := newTestClient(t, server.URL)
+	for i, externalPort := range []int{30001, 30002} {
+		remote, err := client.CreatePortMapping(context.Background(), CreateRemotePortMappingReq{
+			LineField:    "wan1",
+			Protocol:     entity.ProtocolTCP,
+			ExternalPort: externalPort,
+			TargetIP:     "10.0.0.2",
+			TargetPort:   22,
+			Enabled:      true,
+		})
+		if err != nil {
+			t.Fatalf("CreatePortMapping() #%d error = %v", i+1, err)
+		}
+		wantRuleID := strconv.Itoa(i + 1)
+		if remote.RuleID != wantRuleID {
+			t.Fatalf("CreatePortMapping() #%d rule id = %q, want %q", i+1, remote.RuleID, wantRuleID)
+		}
 	}
 }
 

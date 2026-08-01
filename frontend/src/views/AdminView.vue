@@ -2,13 +2,17 @@
 import { computed, h, onMounted, onUnmounted, reactive, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  ApiOutlined,
   AppstoreOutlined,
+  BulbOutlined,
   ClusterOutlined,
+  ControlOutlined,
   DashboardOutlined,
   DeploymentUnitOutlined,
+  DesktopOutlined,
   DisconnectOutlined,
+  GlobalOutlined,
   LinkOutlined,
+  StarOutlined,
   NodeIndexOutlined,
   ReloadOutlined,
   SettingOutlined,
@@ -30,6 +34,7 @@ import {
   Menu,
   Modal,
   Select,
+  Segmented,
   Space,
   Spin,
   Switch,
@@ -38,6 +43,12 @@ import {
   message,
 } from 'ant-design-vue'
 import api, { apiError, extractData } from '../api'
+import IKuaiTopology from '../components/IKuaiTopology.vue'
+import ResourceTopology from '../components/ResourceTopology.vue'
+import {
+  buildAdminMappingCreatePayload,
+  buildAdminMappingUpdatePayload,
+} from '../contracts/portMappings'
 
 const { Header, Sider, Content } = Layout
 const route = useRoute()
@@ -82,18 +93,10 @@ const themeIcon = computed(() => {
 
 const sectionMeta = [
   { key: 'dashboard', label: '仪表盘', icon: DashboardOutlined },
-  { key: 'xiaohei', label: '小黑FS 对接', icon: ApiOutlined },
-  { key: 'routers', label: 'iKuai 管理', icon: SettingOutlined },
-  { key: 'accelerate-ips', label: '加速 IP', icon: GlobalOutlinedCompat },
-  { key: 'nodes', label: '节点', icon: NodeIndexOutlined },
-  { key: 'instances', label: '实例', icon: ClusterOutlined },
-  { key: 'services', label: '服务', icon: AppstoreOutlined },
-  { key: 'mappings', label: '端口映射', icon: DeploymentUnitOutlined },
+  { key: 'infrastructure', label: '网络拓扑', icon: SettingOutlined },
+  { key: 'resources', label: '业务拓扑', icon: NodeIndexOutlined },
+  { key: 'settings', label: '系统设置', icon: ControlOutlined },
 ]
-
-function GlobalOutlinedCompat() {
-  return h('span', { class: 'anticon' }, '🌐')
-}
 
 function renderMenuIcon(iconComponent) {
   return h(iconComponent)
@@ -131,6 +134,41 @@ const ui = reactive({
   xiaoheiTest: null,
   suggestPorts: [],
 })
+
+const INFRASTRUCTURE_VIEW_KEY = 'ikuaipasser_infrastructure_view'
+const infrastructureView = ref(localStorage.getItem(INFRASTRUCTURE_VIEW_KEY) === 'list' ? 'list' : 'topology')
+const infrastructureViewOptions = [
+  { label: '拓扑', value: 'topology' },
+  { label: '列表', value: 'list' },
+]
+
+watch(infrastructureView, (value) => localStorage.setItem(INFRASTRUCTURE_VIEW_KEY, value))
+
+const INFRASTRUCTURE_SCOPE_KEY = 'ikuaipasser_infrastructure_scope'
+const infrastructureScopeOptions = [
+  { label: 'iKuai 路由', value: 'routers' },
+  { label: '加速 IP', value: 'accelerate-ips' },
+]
+const infrastructureScope = ref(
+  localStorage.getItem(INFRASTRUCTURE_SCOPE_KEY) === 'accelerate-ips' ? 'accelerate-ips' : 'routers',
+)
+watch(infrastructureScope, (value) => localStorage.setItem(INFRASTRUCTURE_SCOPE_KEY, value))
+
+const RESOURCE_VIEW_KEY = 'ikuaipasser_resource_view'
+const resourceView = ref(localStorage.getItem(RESOURCE_VIEW_KEY) === 'list' ? 'list' : 'topology')
+watch(resourceView, (value) => localStorage.setItem(RESOURCE_VIEW_KEY, value))
+
+const RESOURCE_SCOPE_KEY = 'ikuaipasser_resource_scope'
+const resourceScopeOptions = [
+  { label: '节点', value: 'nodes' },
+  { label: '实例', value: 'instances' },
+  { label: '服务', value: 'services' },
+  { label: '端口映射', value: 'mappings' },
+]
+const resourceScopeValues = new Set(resourceScopeOptions.map((item) => item.value))
+const savedResourceScope = localStorage.getItem(RESOURCE_SCOPE_KEY)
+const resourceScope = ref(resourceScopeValues.has(savedResourceScope) ? savedResourceScope : 'nodes')
+watch(resourceScope, (value) => localStorage.setItem(RESOURCE_SCOPE_KEY, value))
 
 const xiaoheiForm = reactive({
   base_url: '',
@@ -205,16 +243,45 @@ const nodeDrawerLinks = ref([])
 const currentSection = computed(() => route.params.section || 'dashboard')
 const currentSectionInfo = computed(() => sectionMeta.find((item) => item.key === currentSection.value) || sectionMeta[0])
 const sectionSubtitles = {
-  dashboard: '运行状态、数据规模和管理员账号',
-  xiaohei: '通过管理后台 API 同步轻舟节点、实例和服务',
-  routers: '维护 iKuai 登录状态和路由类型',
-  'accelerate-ips': '绑定 iKuai 路由、线路字段和独立端口范围',
-  nodes: '宿主机信息，host_ip 只在本系统手动维护',
-  instances: '用户机器与 natip，二级路由使用 natip',
-  services: '从用户已有线路选择 dport / sport 生成加速服务',
-  mappings: '创建、重建、同步和删除加速访问地址',
+  dashboard: '运行状态和数据规模',
+  infrastructure: 'iKuai 路由与加速出口关系',
+  resources: '节点、实例、服务与端口映射关系',
+  settings: '管理员账号和外部系统接入配置',
 }
 const currentSectionSubtitle = computed(() => sectionSubtitles[currentSection.value] || '管理 ikuaipasser')
+const infrastructureScopeInfo = computed(() => infrastructureScope.value === 'accelerate-ips'
+  ? {
+      title: '加速 IP',
+      description: '显示地址提供给用户，线路字段用于生成 iKuai 规则。',
+      createLabel: '新增加速 IP',
+    }
+  : {
+      title: 'iKuai 路由',
+      description: '维护路由登录状态、层级以及它绑定的加速出口。',
+      createLabel: '新增 iKuai',
+    })
+const resourceScopeInfo = computed(() => ({
+  nodes: {
+    title: '节点',
+    description: '宿主机与其下游实例、服务和公网入口。',
+    createLabel: '新增节点',
+  },
+  instances: {
+    title: '实例',
+    description: '用户机器与 natip，以及它承载的服务。',
+    createLabel: '新增实例',
+  },
+  services: {
+    title: '服务',
+    description: '内部端口、宿主机映射端口和公网入口。',
+    createLabel: '新增服务',
+  },
+  mappings: {
+    title: '端口映射',
+    description: '最终提供给用户的加速访问地址和同步状态。',
+    createLabel: '新增映射',
+  },
+}[resourceScope.value]))
 const drawerTitle = computed(() => {
   const map = {
     router: 'iKuai 配置',
@@ -248,7 +315,7 @@ const dashboardMetrics = computed(() => [
     label: '加速 IP',
     value: state.summary.accelerate_ips || 0,
     detail: `${state.accelerateIPs.filter((item) => item.enabled).length} 启用`,
-    icon: GlobalOutlinedCompat,
+    icon: GlobalOutlined,
     tone: 'cyan',
   },
   {
@@ -446,6 +513,41 @@ function closeDrawer() {
   ui.editingId = null
 }
 
+function openAccelerateForRouter(routerId) {
+  openDrawer('accelerate')
+  accelerateForm.ikuai_router_id = routerId
+}
+
+function openInstanceForNode(nodeId) {
+  openDrawer('instance')
+  instanceForm.node_id = nodeId
+}
+
+function openServiceForInstance(instanceId) {
+  openDrawer('service')
+  serviceForm.instance_id = instanceId
+}
+
+function openMappingForService(service) {
+  openDrawer('mapping')
+  mappingForm.service_record_id = service.id
+  mappingForm.protocol = service.protocol
+}
+
+function createInfrastructureItem() {
+  openDrawer(infrastructureScope.value === 'accelerate-ips' ? 'accelerate' : 'router')
+}
+
+function createResourceItem() {
+  const drawerTypes = {
+    nodes: 'node',
+    instances: 'instance',
+    services: 'service',
+    mappings: 'mapping',
+  }
+  openDrawer(drawerTypes[resourceScope.value])
+}
+
 async function fetchMe() {
   const response = await api.get('/api/auth/me')
   state.me = extractData(response)
@@ -480,6 +582,10 @@ async function fetchMappings() {
   state.portMappings = extractData(await api.get('/api/admin/port-mappings')).items || []
 }
 
+async function fetchResourceTopology() {
+  await Promise.all([fetchNodes(), fetchInstances(), fetchServices(), fetchMappings(), fetchAccelerateIPs()])
+}
+
 async function loadNodeDrawerLinks(nodeId) {
   if (!nodeId) {
     nodeDrawerLinks.value = []
@@ -504,20 +610,12 @@ async function loadSection(section) {
   try {
     if (section === 'dashboard') {
       await Promise.all([fetchDashboard(), fetchRouters(), fetchAccelerateIPs(), fetchNodes(), fetchInstances(), fetchServices(), fetchMappings()])
-    } else if (section === 'xiaohei') {
+    } else if (section === 'settings') {
       await fetchXiaoheiConfig()
-    } else if (section === 'routers') {
-      await fetchRouters()
-    } else if (section === 'accelerate-ips') {
+    } else if (section === 'infrastructure') {
       await Promise.all([fetchRouters(), fetchAccelerateIPs()])
-    } else if (section === 'nodes') {
-      await fetchNodes()
-    } else if (section === 'instances') {
-      await Promise.all([fetchNodes(), fetchInstances()])
-    } else if (section === 'services') {
-      await Promise.all([fetchInstances(), fetchServices()])
-    } else if (section === 'mappings') {
-      await Promise.all([fetchServices(), fetchAccelerateIPs(), fetchMappings(), fetchNodes(), fetchInstances()])
+    } else if (section === 'resources') {
+      await fetchResourceTopology()
     }
   } catch (error) {
     setMessage('error', apiError(error))
@@ -529,6 +627,8 @@ async function loadSection(section) {
 async function submitAccount() {
   try {
     await api.put('/api/admin/account', accountForm)
+    state.me.username = accountForm.username
+    accountForm.password = ''
     message.success('管理员账号已更新')
   } catch (error) {
     setMessage('error', apiError(error))
@@ -564,23 +664,21 @@ function normalizeServicePayload() {
 }
 
 function normalizeCreateMappingPayload() {
-  return {
-    service_record_id: Number(mappingForm.service_record_id),
-    accelerate_ip_id: Number(mappingForm.accelerate_ip_id),
+  return buildAdminMappingCreatePayload({
+    serviceRecordId: mappingForm.service_record_id,
+    accelerateIpId: mappingForm.accelerate_ip_id,
     protocol: mappingForm.protocol,
-    preferred_external_port: mappingForm.preferred_external_port
-      ? Number(mappingForm.preferred_external_port)
-      : null,
-  }
+    preferredExternalPort: mappingForm.preferred_external_port,
+  })
 }
 
 function normalizeUpdateMappingPayload() {
-  return {
-    service_record_id: Number(mappingForm.service_record_id),
-    accelerate_ip_id: Number(mappingForm.accelerate_ip_id),
+  return buildAdminMappingUpdatePayload({
+    serviceRecordId: mappingForm.service_record_id,
+    accelerateIpId: mappingForm.accelerate_ip_id,
     protocol: mappingForm.protocol,
-    external_port: Number(mappingForm.external_port || mappingForm.preferred_external_port),
-  }
+    externalPort: mappingForm.external_port || mappingForm.preferred_external_port,
+  })
 }
 
 async function submitDrawer() {
@@ -600,22 +698,22 @@ async function submitDrawer() {
       node: {
         create: () => api.post('/api/admin/nodes', nodeForm),
         update: () => api.put(`/api/admin/nodes/${ui.editingId}`, nodeForm),
-        refresh: fetchNodes,
+        refresh: fetchResourceTopology,
       },
       instance: {
         create: () => api.post('/api/admin/instances', normalizeInstancePayload()),
         update: () => api.put(`/api/admin/instances/${ui.editingId}`, normalizeInstancePayload()),
-        refresh: async () => Promise.all([fetchNodes(), fetchInstances()]),
+        refresh: fetchResourceTopology,
       },
       service: {
         create: () => api.post('/api/admin/service-records', normalizeServicePayload()),
         update: () => api.put(`/api/admin/service-records/${ui.editingId}`, normalizeServicePayload()),
-        refresh: async () => Promise.all([fetchInstances(), fetchServices()]),
+        refresh: fetchResourceTopology,
       },
       mapping: {
         create: () => api.post('/api/admin/port-mappings', normalizeCreateMappingPayload()),
         update: () => api.put(`/api/admin/port-mappings/${ui.editingId}`, normalizeUpdateMappingPayload()),
-        refresh: async () => Promise.all([fetchMappings(), fetchServices(), fetchAccelerateIPs()]),
+        refresh: fetchResourceTopology,
       },
     }
 
@@ -800,7 +898,7 @@ async function syncXiaoheiNodes() {
     const data = extractData(response)
     state.xiaoheiPreview = data.items || []
     state.xiaoheiFailures = data.failures || []
-    await Promise.all([fetchNodes(), fetchInstances(), fetchDashboard()])
+    await Promise.all([fetchResourceTopology(), fetchDashboard()])
     if (state.xiaoheiFailures.length) {
       message.warning(`节点同步完成，创建 ${data.node_created || 0}，更新 ${data.node_updated || 0}，${state.xiaoheiFailures.length} 条失败`)
     } else {
@@ -815,7 +913,23 @@ async function syncXiaoheiNodes() {
 
 watch(
   () => route.params.section,
-  (value) => loadSection(value || 'dashboard'),
+  (value) => {
+    if (value === 'xiaohei') {
+      router.replace('/admin/settings')
+      return
+    }
+    if (['routers', 'accelerate-ips'].includes(value)) {
+      infrastructureScope.value = value
+      router.replace('/admin/infrastructure')
+      return
+    }
+    if (resourceScopeValues.has(value)) {
+      resourceScope.value = value
+      router.replace('/admin/resources')
+      return
+    }
+    loadSection(value || 'dashboard')
+  },
   { immediate: true },
 )
 
@@ -933,14 +1047,13 @@ function accelerateNameById(accelerateIpId) {
         </div>
         <div class="av-header-right">
           <button class="av-theme-btn" @click="cycleTheme" :title="mode === 'system' ? '跟随系统' : mode === 'light' ? '亮色模式' : '暗色模式'">
-            <svg v-if="themeIcon === 'light'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-            <svg v-else-if="themeIcon === 'dark'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <BulbOutlined v-if="themeIcon === 'light'" />
+            <StarOutlined v-else-if="themeIcon === 'dark'" />
+            <DesktopOutlined v-else />
           </button>
-          <Tag color="blue">{{ state.me.username }}</Tag>
-          <Button @click="logout">
+          <Tag>{{ state.me.username }}</Tag>
+          <Button @click="logout" title="退出登录" aria-label="退出登录">
             <template #icon><DisconnectOutlined /></template>
-            退出
           </Button>
         </div>
       </Header>
@@ -1007,116 +1120,135 @@ function accelerateNameById(accelerateIpId) {
                   </div>
                 </section>
 
-                <section class="dashboard-panel account-panel">
-                  <div class="panel-head">
-                    <div>
-                      <h2>管理员账号</h2>
-                      <p>{{ state.me.username }}</p>
-                    </div>
-                  </div>
-                  <Form :model="accountForm" layout="vertical" @finish="submitAccount">
-                    <div class="account-form-grid">
-                      <Form.Item label="用户名" name="username">
-                        <Input v-model:value="accountForm.username" />
-                      </Form.Item>
-                      <Form.Item label="新密码" name="password">
-                        <Input.Password v-model:value="accountForm.password" />
-                      </Form.Item>
-                    </div>
-                    <Button type="primary" html-type="submit">保存账号</Button>
-                  </Form>
-                </section>
               </div>
             </div>
           </template>
 
-          <template v-if="currentSection === 'xiaohei'">
-            <Card class="section-card">
-              <div class="section-toolbar">
-                <div class="section-toolbar-left">
-                  <h2>小黑FS 管理后台对接</h2>
-                  <p>通过管理后台 API key 找到 goods type 绑定的 lightboat 实例，再继续读取 hostinfo.ip 作为 natip。</p>
-                </div>
-                <div class="toolbar-actions">
-                  <Button type="primary" @click="saveXiaoheiConfig">保存配置</Button>
-                  <Button @click="testXiaoheiConfig">测试连接</Button>
-                </div>
+          <template v-if="currentSection === 'settings'">
+            <div class="settings-page">
+              <div class="settings-grid">
+                <Card class="section-card settings-account-card">
+                  <div class="section-toolbar">
+                    <div class="section-toolbar-left">
+                      <h2>管理员账号</h2>
+                      <p>修改管理后台的登录用户名和密码。</p>
+                    </div>
+                  </div>
+                  <Form :model="accountForm" layout="vertical" @finish="submitAccount">
+                    <Form.Item label="用户名" name="username" required>
+                      <Input v-model:value="accountForm.username" autocomplete="username" />
+                    </Form.Item>
+                    <Form.Item label="新密码" name="password" required>
+                      <Input.Password v-model:value="accountForm.password" autocomplete="new-password" placeholder="输入新的管理员密码" />
+                    </Form.Item>
+                    <Button type="primary" html-type="submit">保存账号</Button>
+                  </Form>
+                </Card>
+
+                <Card class="section-card settings-integration-card">
+                  <div class="section-toolbar">
+                    <div class="section-toolbar-left">
+                      <h2>小黑FS 接入</h2>
+                      <p>配置管理后台 API，读取轻舟实例、hostinfo.ip 和已有端口。</p>
+                    </div>
+                    <div class="toolbar-actions">
+                      <Button @click="testXiaoheiConfig">测试连接</Button>
+                      <Button type="primary" @click="saveXiaoheiConfig">保存配置</Button>
+                    </div>
+                  </div>
+
+                  <Form layout="vertical">
+                    <div class="compact-form-grid">
+                      <Form.Item label="管理后台地址"><Input v-model:value="xiaoheiForm.base_url" placeholder="https://panel.example.com" /></Form.Item>
+                      <Form.Item label="管理后台 API Key"><Input.Password v-model:value="xiaoheiForm.api_key" /></Form.Item>
+                      <Form.Item label="超时秒数"><InputNumber v-model:value="xiaoheiForm.timeout_sec" :min="1" :max="120" style="width: 100%" /></Form.Item>
+                    </div>
+                    <div class="compact-form-grid settings-sync-options">
+                      <Form.Item label="预览数量"><InputNumber v-model:value="xiaoheiForm.preview_limit" :min="1" :max="500" style="width: 100%" /></Form.Item>
+                      <Form.Item label="同步轻舟现有端口到服务记录">
+                        <Switch v-model:checked="xiaoheiForm.sync_services" />
+                      </Form.Item>
+                    </div>
+                  </Form>
+
+                  <Space wrap>
+                    <Button @click="previewXiaoheiSync">
+                      <template #icon><ReloadOutlined /></template>
+                      读取预览
+                    </Button>
+                    <Button type="primary" @click="syncXiaoheiData">
+                      <template #icon><LinkOutlined /></template>
+                      同步到本地
+                    </Button>
+                  </Space>
+
+                  <Descriptions v-if="ui.xiaoheiTest" bordered size="small" style="margin-top: 16px">
+                    <Descriptions.Item label="VPS 总数">{{ ui.xiaoheiTest.vps_total || 0 }}</Descriptions.Item>
+                    <Descriptions.Item label="商品类型">{{ ui.xiaoheiTest.goods_type_count || 0 }}</Descriptions.Item>
+                    <Descriptions.Item label="样本条数">{{ ui.xiaoheiTest.vps_sample_count || 0 }}</Descriptions.Item>
+                  </Descriptions>
+                </Card>
               </div>
 
-              <Form layout="vertical">
-                <div class="compact-form-grid">
-                  <Form.Item label="管理后台地址"><Input v-model:value="xiaoheiForm.base_url" placeholder="https://panel.example.com" /></Form.Item>
-                  <Form.Item label="管理后台 API Key"><Input.Password v-model:value="xiaoheiForm.api_key" /></Form.Item>
-                  <Form.Item label="超时秒数"><InputNumber v-model:value="xiaoheiForm.timeout_sec" :min="1" :max="120" style="width: 100%" /></Form.Item>
-                </div>
-                <div class="compact-form-grid">
-                  <Form.Item label="预览数量"><InputNumber v-model:value="xiaoheiForm.preview_limit" :min="1" :max="500" style="width: 100%" /></Form.Item>
-                  <Form.Item label="同步轻舟现有端口到服务记录">
-                    <Switch v-model:checked="xiaoheiForm.sync_services" />
-                  </Form.Item>
-                </div>
-              </Form>
-
-              <Space wrap>
-                <Button @click="previewXiaoheiSync">
-                  <template #icon><ReloadOutlined /></template>
-                  读取预览
-                </Button>
-                <Button type="primary" @click="syncXiaoheiData">
-                  <template #icon><LinkOutlined /></template>
-                  同步到本地
-                </Button>
-              </Space>
-
-              <Descriptions v-if="ui.xiaoheiTest" bordered size="small" style="margin-top: 16px">
-                <Descriptions.Item label="VPS 总数">{{ ui.xiaoheiTest.vps_total || 0 }}</Descriptions.Item>
-                <Descriptions.Item label="商品类型">{{ ui.xiaoheiTest.goods_type_count || 0 }}</Descriptions.Item>
-                <Descriptions.Item label="样本条数">{{ ui.xiaoheiTest.vps_sample_count || 0 }}</Descriptions.Item>
-              </Descriptions>
-            </Card>
-
-            <Card class="section-card" title="预览结果">
-              <Alert
-                v-if="state.xiaoheiFailures.length"
-                type="warning"
-                show-icon
-                style="margin-bottom: 16px"
-                :message="`${state.xiaoheiFailures.length} 台 VPS 未能从轻舟读取 hostinfo 或端口列表`"
-              />
-              <List
-                v-if="state.xiaoheiFailures.length"
-                class="integration-failure-list"
-                size="small"
-                :data-source="state.xiaoheiFailures"
-              >
-                <template #renderItem="{ item }">
-                  <List.Item>
-                    <a-typography-text strong>VPS {{ item.xiaohei_vps_id }}</a-typography-text>
-                    <a-typography-text type="secondary">{{ item.reason }}</a-typography-text>
-                  </List.Item>
-                </template>
-              </List>
-              <Table :columns="xiaoheiColumns" :data-source="state.xiaoheiPreview" row-key="xiaohei_vps_id" :pagination="false" :scroll="{ x: 980 }">
-                <template #bodyCell="{ column, record }">
-                  <template v-if="column.key === 'natip'">
-                    <a-typography-text class="user-address">{{ record.natip || '未解析到' }}</a-typography-text>
+              <Card class="section-card settings-preview-card" title="同步预览">
+                <Alert
+                  v-if="state.xiaoheiFailures.length"
+                  type="warning"
+                  show-icon
+                  style="margin-bottom: 16px"
+                  :message="`${state.xiaoheiFailures.length} 台 VPS 未能从轻舟读取 hostinfo 或端口列表`"
+                />
+                <List
+                  v-if="state.xiaoheiFailures.length"
+                  class="integration-failure-list"
+                  size="small"
+                  :data-source="state.xiaoheiFailures"
+                >
+                  <template #renderItem="{ item }">
+                    <List.Item>
+                      <a-typography-text strong>VPS {{ item.xiaohei_vps_id }}</a-typography-text>
+                      <a-typography-text type="secondary">{{ item.reason }}</a-typography-text>
+                    </List.Item>
                   </template>
-                </template>
-              </Table>
-              <Empty v-if="!state.xiaoheiPreview.length" description="先读取预览，确认 natip 是否解析正确" />
-            </Card>
+                </List>
+                <Table v-if="state.xiaoheiPreview.length" :columns="xiaoheiColumns" :data-source="state.xiaoheiPreview" row-key="xiaohei_vps_id" :pagination="false" :scroll="{ x: 980 }">
+                  <template #bodyCell="{ column, record }">
+                    <template v-if="column.key === 'natip'">
+                      <a-typography-text class="user-address">{{ record.natip || '未解析到' }}</a-typography-text>
+                    </template>
+                  </template>
+                </Table>
+                <Empty v-else description="读取预览后，在这里核对 natip 和端口数量" />
+              </Card>
+            </div>
           </template>
 
-          <template v-if="currentSection === 'routers'">
+          <template v-if="currentSection === 'infrastructure'">
             <Card class="section-card">
               <div class="section-toolbar">
                 <div class="section-toolbar-left">
-                  <h2>iKuai 管理</h2>
-                  <p>管理本地 iKuai 路由配置，端口映射下发直接走这里。</p>
+                  <h2>{{ infrastructureScopeInfo.title }}</h2>
+                  <p>{{ infrastructureScopeInfo.description }}</p>
                 </div>
-                <Button type="primary" @click="openDrawer('router')">新增 iKuai</Button>
+                <Space wrap>
+                  <Select v-model:value="infrastructureScope" :options="infrastructureScopeOptions" style="width: 138px" />
+                  <Segmented v-model:value="infrastructureView" :options="infrastructureViewOptions" />
+                  <Button type="primary" @click="createInfrastructureItem">{{ infrastructureScopeInfo.createLabel }}</Button>
+                </Space>
               </div>
-              <Table :columns="routerColumns" :data-source="state.routers" row-key="id" :pagination="false" :scroll="{ x: 980 }">
+              <IKuaiTopology
+                v-if="infrastructureView === 'topology'"
+                :routers="state.routers"
+                :accelerate-ips="state.accelerateIPs"
+                :focus="infrastructureScope === 'accelerate-ips' ? 'accelerate' : 'routers'"
+                @add-accelerate="openAccelerateForRouter"
+                @test-router="testRouter"
+                @edit-router="(item) => openDrawer('router', item)"
+                @delete-router="(id) => deleteResource('router', id)"
+                @edit-accelerate="(item) => openDrawer('accelerate', item)"
+                @delete-accelerate="(id) => deleteResource('accelerate', id)"
+              />
+              <Table v-else-if="infrastructureScope === 'routers'" :columns="routerColumns" :data-source="state.routers" row-key="id" :pagination="false" :scroll="{ x: 980 }">
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'status'">
                     <Tag :color="statusTag(routerStatus(record))">{{ routerStatus(record) }}</Tag>
@@ -1130,19 +1262,7 @@ function accelerateNameById(accelerateIpId) {
                   </template>
                 </template>
               </Table>
-            </Card>
-          </template>
-
-          <template v-if="currentSection === 'accelerate-ips'">
-            <Card class="section-card">
-              <div class="section-toolbar">
-                <div class="section-toolbar-left">
-                  <h2>加速 IP</h2>
-                  <p>显示地址给用户看，线路字段给 iKuai 规则用。</p>
-                </div>
-                <Button type="primary" @click="openDrawer('accelerate')">新增加速 IP</Button>
-              </div>
-              <Table :columns="accelerateColumns" :data-source="state.accelerateIPs" row-key="id" :pagination="false" :scroll="{ x: 900 }">
+              <Table v-else :columns="accelerateColumns" :data-source="state.accelerateIPs" row-key="id" :pagination="false" :scroll="{ x: 900 }">
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'router'">
                     <Tag>{{ routerNameById(record.ikuai_router_id) }}</Tag>
@@ -1164,22 +1284,94 @@ function accelerateNameById(accelerateIpId) {
             </Card>
           </template>
 
-          <template v-if="currentSection === 'nodes'">
+          <template v-if="currentSection === 'accelerate-ips'">
             <Card class="section-card">
               <div class="section-toolbar">
                 <div class="section-toolbar-left">
-                  <h2>节点</h2>
-                  <p>可从小黑FS同步轻舟节点；一级路由场景需要维护宿主机 IP。</p>
+                  <h2>加速 IP</h2>
+                  <p>显示地址给用户看，线路字段给 iKuai 规则用。</p>
                 </div>
                 <Space wrap>
-                  <Button :loading="ui.xiaoheiSyncing" @click="syncXiaoheiNodes">
+                  <Segmented v-model:value="infrastructureView" :options="infrastructureViewOptions" />
+                  <Button type="primary" @click="openDrawer('accelerate')">新增加速 IP</Button>
+                </Space>
+              </div>
+              <IKuaiTopology
+                v-if="infrastructureView === 'topology'"
+                :routers="state.routers"
+                :accelerate-ips="state.accelerateIPs"
+                focus="accelerate"
+                @add-accelerate="openAccelerateForRouter"
+                @test-router="testRouter"
+                @edit-router="(item) => openDrawer('router', item)"
+                @delete-router="(id) => deleteResource('router', id)"
+                @edit-accelerate="(item) => openDrawer('accelerate', item)"
+                @delete-accelerate="(id) => deleteResource('accelerate', id)"
+              />
+              <Table v-else :columns="accelerateColumns" :data-source="state.accelerateIPs" row-key="id" :pagination="false" :scroll="{ x: 900 }">
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.key === 'router'">
+                    <Tag>{{ routerNameById(record.ikuai_router_id) }}</Tag>
+                  </template>
+                  <template v-if="column.key === 'port_range'">
+                    <span>{{ record.port_range_start || 20000 }}-{{ record.port_range_end || 60000 }}</span>
+                  </template>
+                  <template v-if="column.key === 'enabled'">
+                    <Tag :color="record.enabled ? 'success' : 'default'">{{ boolText(record.enabled) }}</Tag>
+                  </template>
+                  <template v-if="column.key === 'actions'">
+                    <Space wrap>
+                      <Button size="small" @click="openDrawer('accelerate', record)">编辑</Button>
+                      <Button size="small" danger @click="deleteResource('accelerate', record.id)">删除</Button>
+                    </Space>
+                  </template>
+                </template>
+              </Table>
+            </Card>
+          </template>
+
+          <template v-if="currentSection === 'resources'">
+            <Card class="section-card">
+              <div class="section-toolbar">
+                <div class="section-toolbar-left">
+                  <h2>{{ resourceScopeInfo.title }}</h2>
+                  <p>{{ resourceScopeInfo.description }}</p>
+                </div>
+                <Space wrap>
+                  <Select v-model:value="resourceScope" :options="resourceScopeOptions" style="width: 128px" />
+                  <Segmented v-model:value="resourceView" :options="infrastructureViewOptions" />
+                  <Button v-if="resourceScope === 'nodes'" :loading="ui.xiaoheiSyncing" @click="syncXiaoheiNodes">
                     <template #icon><ReloadOutlined /></template>
                     从小黑FS同步
                   </Button>
-                  <Button type="primary" @click="openDrawer('node')">新增节点</Button>
+                  <Button v-if="resourceScope === 'mappings'" @click="rebuildAll">一键重建</Button>
+                  <Button v-if="resourceScope === 'mappings'" @click="syncMappings">同步检测</Button>
+                  <Button type="primary" @click="createResourceItem">{{ resourceScopeInfo.createLabel }}</Button>
                 </Space>
               </div>
-              <Table :columns="nodeColumns" :data-source="state.nodes" row-key="id" :pagination="false" :scroll="{ x: 780 }">
+              <ResourceTopology
+                v-if="resourceView === 'topology'"
+                :nodes="state.nodes"
+                :instances="state.instances"
+                :services="state.serviceRecords"
+                :mappings="state.portMappings"
+                :accelerate-ips="state.accelerateIPs"
+                :focus="resourceScope"
+                @add-instance="openInstanceForNode"
+                @edit-node="(item) => openDrawer('node', item)"
+                @delete-node="(id) => deleteResource('node', id)"
+                @add-service="openServiceForInstance"
+                @edit-instance="(item) => openDrawer('instance', item)"
+                @delete-instance="(id) => deleteResource('instance', id)"
+                @add-mapping="openMappingForService"
+                @edit-service="(item) => openDrawer('service', item)"
+                @delete-service="(id) => deleteResource('service', id)"
+                @copy-mapping="copyText"
+                @rebuild-mapping="rebuildOne"
+                @edit-mapping="(item) => openDrawer('mapping', item)"
+                @delete-mapping="(id) => deleteResource('mapping', id)"
+              />
+              <Table v-else-if="resourceScope === 'nodes'" :columns="nodeColumns" :data-source="state.nodes" row-key="id" :pagination="false" :scroll="{ x: 780 }">
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'enabled'">
                     <Tag :color="record.enabled ? 'success' : 'default'">{{ boolText(record.enabled) }}</Tag>
@@ -1188,6 +1380,51 @@ function accelerateNameById(accelerateIpId) {
                     <Space wrap>
                       <Button size="small" @click="openDrawer('node', record)">编辑</Button>
                       <Button size="small" danger @click="deleteResource('node', record.id)">删除</Button>
+                    </Space>
+                  </template>
+                </template>
+              </Table>
+              <Table v-else-if="resourceScope === 'instances'" :columns="instanceColumns" :data-source="state.instances" row-key="id" :pagination="false" :scroll="{ x: 840 }">
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.key === 'node'">{{ nodeNameById(record.node_id) }}</template>
+                  <template v-if="column.key === 'actions'">
+                    <Space wrap>
+                      <Button size="small" @click="openDrawer('instance', record)">编辑</Button>
+                      <Button size="small" danger @click="deleteResource('instance', record.id)">删除</Button>
+                    </Space>
+                  </template>
+                </template>
+              </Table>
+              <Table v-else-if="resourceScope === 'services'" :columns="serviceColumns" :data-source="state.serviceRecords" row-key="id" :pagination="false" :scroll="{ x: 860 }">
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.key === 'instance'">{{ instanceNameById(record.instance_id) }}</template>
+                  <template v-if="column.key === 'ports'">
+                    <span>{{ record.internal_port }} / {{ record.host_mapped_port || '-' }}</span>
+                  </template>
+                  <template v-if="column.key === 'actions'">
+                    <Space wrap>
+                      <Button size="small" @click="openDrawer('service', record)">编辑</Button>
+                      <Button size="small" danger @click="deleteResource('service', record.id)">删除</Button>
+                    </Space>
+                  </template>
+                </template>
+              </Table>
+              <Table v-else :columns="mappingColumns" :data-source="state.portMappings" row-key="id" :pagination="false" :scroll="{ x: 980 }">
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.key === 'service'">{{ serviceNameById(record.service_record_id) }}</template>
+                  <template v-if="column.key === 'line'">{{ accelerateNameById(record.accelerate_ip_id) }}</template>
+                  <template v-if="column.key === 'address'">
+                    <a-typography-text class="user-address">{{ `${record.display_address}:${record.external_port}` }}</a-typography-text>
+                  </template>
+                  <template v-if="column.key === 'status'">
+                    <Tag :color="statusTag(record.status)">{{ record.status }}</Tag>
+                  </template>
+                  <template v-if="column.key === 'actions'">
+                    <Space wrap>
+                      <Button size="small" @click="copyText(`${record.display_address}:${record.external_port}`)">复制</Button>
+                      <Button size="small" @click="rebuildOne(record.id)">重建</Button>
+                      <Button size="small" @click="openDrawer('mapping', record)">编辑</Button>
+                      <Button size="small" danger @click="deleteResource('mapping', record.id)">删除</Button>
                     </Space>
                   </template>
                 </template>
@@ -1202,9 +1439,34 @@ function accelerateNameById(accelerateIpId) {
                   <h2>实例</h2>
                   <p>二级路由场景下，natip 必须从这里取，不放在节点里。</p>
                 </div>
-                <Button type="primary" @click="openDrawer('instance')">新增实例</Button>
+                <Space wrap>
+                  <Segmented v-model:value="resourceView" :options="infrastructureViewOptions" />
+                  <Button type="primary" @click="openDrawer('instance')">新增实例</Button>
+                </Space>
               </div>
-              <Table :columns="instanceColumns" :data-source="state.instances" row-key="id" :pagination="false" :scroll="{ x: 840 }">
+              <ResourceTopology
+                v-if="resourceView === 'topology'"
+                :nodes="state.nodes"
+                :instances="state.instances"
+                :services="state.serviceRecords"
+                :mappings="state.portMappings"
+                :accelerate-ips="state.accelerateIPs"
+                focus="instances"
+                @add-instance="openInstanceForNode"
+                @edit-node="(item) => openDrawer('node', item)"
+                @delete-node="(id) => deleteResource('node', id)"
+                @add-service="openServiceForInstance"
+                @edit-instance="(item) => openDrawer('instance', item)"
+                @delete-instance="(id) => deleteResource('instance', id)"
+                @add-mapping="openMappingForService"
+                @edit-service="(item) => openDrawer('service', item)"
+                @delete-service="(id) => deleteResource('service', id)"
+                @copy-mapping="copyText"
+                @rebuild-mapping="rebuildOne"
+                @edit-mapping="(item) => openDrawer('mapping', item)"
+                @delete-mapping="(id) => deleteResource('mapping', id)"
+              />
+              <Table v-else :columns="instanceColumns" :data-source="state.instances" row-key="id" :pagination="false" :scroll="{ x: 840 }">
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'node'">{{ nodeNameById(record.node_id) }}</template>
                   <template v-if="column.key === 'actions'">
@@ -1225,9 +1487,34 @@ function accelerateNameById(accelerateIpId) {
                   <h2>服务记录</h2>
                   <p>内部端口给二级路由用，宿主机映射端口给一级路由用。</p>
                 </div>
-                <Button type="primary" @click="openDrawer('service')">新增服务记录</Button>
+                <Space wrap>
+                  <Segmented v-model:value="resourceView" :options="infrastructureViewOptions" />
+                  <Button type="primary" @click="openDrawer('service')">新增服务记录</Button>
+                </Space>
               </div>
-              <Table :columns="serviceColumns" :data-source="state.serviceRecords" row-key="id" :pagination="false" :scroll="{ x: 860 }">
+              <ResourceTopology
+                v-if="resourceView === 'topology'"
+                :nodes="state.nodes"
+                :instances="state.instances"
+                :services="state.serviceRecords"
+                :mappings="state.portMappings"
+                :accelerate-ips="state.accelerateIPs"
+                focus="services"
+                @add-instance="openInstanceForNode"
+                @edit-node="(item) => openDrawer('node', item)"
+                @delete-node="(id) => deleteResource('node', id)"
+                @add-service="openServiceForInstance"
+                @edit-instance="(item) => openDrawer('instance', item)"
+                @delete-instance="(id) => deleteResource('instance', id)"
+                @add-mapping="openMappingForService"
+                @edit-service="(item) => openDrawer('service', item)"
+                @delete-service="(id) => deleteResource('service', id)"
+                @copy-mapping="copyText"
+                @rebuild-mapping="rebuildOne"
+                @edit-mapping="(item) => openDrawer('mapping', item)"
+                @delete-mapping="(id) => deleteResource('mapping', id)"
+              />
+              <Table v-else :columns="serviceColumns" :data-source="state.serviceRecords" row-key="id" :pagination="false" :scroll="{ x: 860 }">
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'instance'">{{ instanceNameById(record.instance_id) }}</template>
                   <template v-if="column.key === 'ports'">
@@ -1252,12 +1539,35 @@ function accelerateNameById(accelerateIpId) {
                   <p>这里展示最终给用户看的访问地址，同时支持同步、重建和删除。</p>
                 </div>
                 <Space wrap>
+                  <Segmented v-model:value="resourceView" :options="infrastructureViewOptions" />
                   <Button type="primary" @click="openDrawer('mapping')">新增映射</Button>
                   <Button @click="rebuildAll">一键重建</Button>
                   <Button @click="syncMappings">同步检测</Button>
                 </Space>
               </div>
-              <Table :columns="mappingColumns" :data-source="state.portMappings" row-key="id" :pagination="false" :scroll="{ x: 980 }">
+              <ResourceTopology
+                v-if="resourceView === 'topology'"
+                :nodes="state.nodes"
+                :instances="state.instances"
+                :services="state.serviceRecords"
+                :mappings="state.portMappings"
+                :accelerate-ips="state.accelerateIPs"
+                focus="mappings"
+                @add-instance="openInstanceForNode"
+                @edit-node="(item) => openDrawer('node', item)"
+                @delete-node="(id) => deleteResource('node', id)"
+                @add-service="openServiceForInstance"
+                @edit-instance="(item) => openDrawer('instance', item)"
+                @delete-instance="(id) => deleteResource('instance', id)"
+                @add-mapping="openMappingForService"
+                @edit-service="(item) => openDrawer('service', item)"
+                @delete-service="(id) => deleteResource('service', id)"
+                @copy-mapping="copyText"
+                @rebuild-mapping="rebuildOne"
+                @edit-mapping="(item) => openDrawer('mapping', item)"
+                @delete-mapping="(id) => deleteResource('mapping', id)"
+              />
+              <Table v-else :columns="mappingColumns" :data-source="state.portMappings" row-key="id" :pagination="false" :scroll="{ x: 980 }">
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'service'">{{ serviceNameById(record.service_record_id) }}</template>
                   <template v-if="column.key === 'line'">{{ accelerateNameById(record.accelerate_ip_id) }}</template>
@@ -1486,7 +1796,7 @@ function accelerateNameById(accelerateIpId) {
 
 .av--dark .av-header {
   --av-header-bg: #0f1724;
-  --av-line: #1e2740;
+  --av-line: #424242;
 }
 
 .av-header-left {
@@ -1508,7 +1818,7 @@ function accelerateNameById(accelerateIpId) {
 .av-header-title {
   display: block;
   margin: 0;
-  color: var(--av-title, #0f172a);
+  color: var(--av-title, #0d0d0d);
   font-size: 22px;
   font-weight: 800;
   line-height: 1.15;
@@ -1585,7 +1895,7 @@ function accelerateNameById(accelerateIpId) {
 .av--dark :deep(.ant-card),
 .av--dark :deep(.ant-drawer-content),
 .av--dark :deep(.ant-modal-content) {
-  background: #141926;
+  background: #2f2f2f;
 }
 
 .av--dark :deep(.ant-table-wrapper .ant-table),
@@ -1596,8 +1906,8 @@ function accelerateNameById(accelerateIpId) {
 
 /* ── metric card dark fixes ── */
 .av--dark :deep(.metric-card) {
-  background: #141926;
-  border-color: #1e2740;
+  background: #2f2f2f;
+  border-color: #424242;
 }
 
 .av--dark :deep(.metric-main strong) {
@@ -1611,8 +1921,8 @@ function accelerateNameById(accelerateIpId) {
 
 /* ── panel dark fixes ── */
 .av--dark :deep(.dashboard-panel) {
-  background: #141926;
-  border-color: #1e2740;
+  background: #2f2f2f;
+  border-color: #424242;
 }
 
 .av--dark :deep(.panel-head h2) {
@@ -1624,7 +1934,7 @@ function accelerateNameById(accelerateIpId) {
 }
 
 .av--dark :deep(.status-row) {
-  border-color: #1e2740;
+  border-color: #424242;
 }
 
 .av--dark :deep(.status-row span) {
@@ -1642,6 +1952,263 @@ function accelerateNameById(accelerateIpId) {
 
   .av-content {
     padding: 12px;
+  }
+}
+</style>
+
+<style scoped>
+.av {
+  min-height: 100vh;
+  background: #f7f7f8;
+}
+
+.av :deep(.av-sider),
+.av :deep(.av-sider .ant-layout-sider-children) {
+  background: #171717 !important;
+}
+
+.av :deep(.av-sider .ant-layout-sider-children) {
+  display: flex;
+  flex-direction: column;
+}
+
+.av--dark :deep(.av-sider),
+.av--dark :deep(.av-sider .ant-layout-sider-children) {
+  background: #171717 !important;
+}
+
+.av-brand {
+  min-height: 76px;
+  padding: 17px 18px;
+  border-color: rgba(255, 255, 255, 0.1);
+  gap: 11px;
+}
+
+.av-brand-logo {
+  width: 31px;
+  height: 31px;
+}
+
+.av-brand-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.av-brand-sub {
+  margin-top: 3px;
+  color: #a3a3a3;
+  font-size: 10px;
+}
+
+.av :deep(.ant-menu-dark) {
+  flex: 1;
+  padding: 12px 10px;
+  background: transparent;
+}
+
+.av :deep(.ant-menu-dark .ant-menu-item) {
+  height: 40px;
+  margin: 3px 0;
+  color: #b4b4b4;
+  font-size: 13px;
+}
+
+.av :deep(.ant-menu-dark .ant-menu-item:hover) {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.av :deep(.ant-menu-dark .ant-menu-item-selected) {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.av :deep(.ant-menu-dark .ant-menu-item-selected .anticon) {
+  color: #ffffff;
+}
+
+.av-right {
+  min-width: 0;
+}
+
+.av-header {
+  min-height: 76px;
+  padding: 0 24px;
+  background: #ffffff;
+  border-color: #e5e5e5;
+}
+
+.av--dark .av-header {
+  --av-header-bg: #212121;
+  --av-line: #424242;
+  background: #212121;
+  border-color: #424242;
+}
+
+.av-header-kicker {
+  color: #0d0d0d;
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.av--dark .av-header-kicker {
+  --av-kicker: #ececec;
+  color: #ececec;
+}
+
+.av-header-title {
+  color: #0d0d0d;
+  font-size: 20px;
+  font-weight: 720;
+}
+
+.av--dark .av-header-title {
+  --av-title: #ececec;
+  color: #ececec;
+}
+
+.av-header-sub {
+  color: #6b6b6b;
+  font-size: 11px;
+}
+
+.av--dark .av-header-sub {
+  --av-muted: #a3a3a3;
+  color: #a3a3a3;
+}
+
+.av-header-right {
+  gap: 7px;
+}
+
+.av-theme-btn,
+.av-header-right :deep(.ant-btn) {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.av-theme-btn {
+  color: #6b6b6b;
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.av-theme-btn:hover {
+  color: #0d0d0d;
+  background: #ececec;
+  border-color: #d2d2d2;
+}
+
+.av--dark .av-theme-btn {
+  --av-theme-bg: transparent;
+  --av-theme-fg: #a3a3a3;
+  --av-theme-hover: #3a3a3a;
+  border-color: transparent;
+}
+
+.av-content {
+  padding: 24px;
+  background: #f7f7f8;
+}
+
+.av--dark .av-content {
+  --av-body-bg: #212121;
+  background: #212121;
+}
+
+.av--dark .av-right {
+  background: #212121;
+}
+
+.av :deep(.ant-card),
+.av :deep(.dashboard-panel),
+.av :deep(.metric-card) {
+  border-color: #e5e5e5;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.av :deep(.section-card .ant-card-body) {
+  padding: 20px;
+}
+
+.av :deep(.ant-table-wrapper) {
+  overflow: hidden;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+}
+
+.av :deep(.ant-table-wrapper .ant-table-container) {
+  border: 0 !important;
+}
+
+.av--dark :deep(.ant-card),
+.av--dark :deep(.ant-drawer-content),
+.av--dark :deep(.ant-modal-content),
+.av--dark :deep(.metric-card),
+.av--dark :deep(.dashboard-panel) {
+  background: #2f2f2f;
+  border-color: #424242;
+}
+
+.av--dark :deep(.ant-table-wrapper) {
+  border-color: #424242;
+}
+
+.av--dark :deep(.ant-table-wrapper .ant-table),
+.av--dark :deep(.ant-table-wrapper .ant-table-thead > tr > th),
+.av--dark :deep(.ant-table-wrapper .ant-table-tbody > tr > td) {
+  border-color: #424242;
+}
+
+.av--dark :deep(.metric-main strong),
+.av--dark :deep(.panel-head h2),
+.av--dark :deep(.status-row span),
+.av--dark :deep(.section-toolbar-left h2) {
+  color: #ececec;
+}
+
+.av--dark :deep(.metric-main span),
+.av--dark :deep(.metric-main small),
+.av--dark :deep(.panel-head p),
+.av--dark :deep(.section-toolbar-left p),
+.av--dark :deep(.muted-cell) {
+  color: #a3a3a3;
+}
+
+.av--dark :deep(.status-row) {
+  border-color: #424242;
+}
+
+@media (max-width: 768px) {
+  .av-header {
+    padding: 12px;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .av-header-sub,
+  .av-header-kicker {
+    display: none;
+  }
+
+  .av-header-title {
+    font-size: 18px;
+  }
+
+  .av-content {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .av-header-right :deep(.ant-tag) {
+    display: none;
   }
 }
 </style>

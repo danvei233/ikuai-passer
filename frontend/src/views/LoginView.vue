@@ -1,7 +1,15 @@
 <script setup>
-import { reactive, ref, computed, onMounted, onUnmounted, watchEffect } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
-import { LockOutlined, UserOutlined } from '@ant-design/icons-vue'
+import {
+  ArrowLeftOutlined,
+  BulbOutlined,
+  DesktopOutlined,
+  LockOutlined,
+  StarOutlined,
+  SafetyCertificateOutlined,
+  UserOutlined,
+} from '@ant-design/icons-vue'
 import { Button, Form, Input, message } from 'ant-design-vue'
 import api, { ADMIN_TOKEN_KEY, apiError } from '../api'
 
@@ -14,16 +22,18 @@ const rules = {
   password: [{ required: true, message: '请输入管理员密码', trigger: 'blur' }],
 }
 
-/* ── dark mode ── */
 const STORAGE_KEY = 'ikuaipasser_theme'
 const mode = ref('system')
 const systemDark = ref(false)
 let mq = null
-function onMQChange(e) { systemDark.value = e.matches }
+
+function onMQChange(event) {
+  systemDark.value = event.matches
+}
 
 onMounted(() => {
   const saved = localStorage.getItem(STORAGE_KEY)
-  if (saved === 'light' || saved === 'dark' || saved === 'system') mode.value = saved
+  if (['light', 'dark', 'system'].includes(saved)) mode.value = saved
   mq = window.matchMedia('(prefers-color-scheme: dark)')
   systemDark.value = mq.matches
   mq.addEventListener('change', onMQChange)
@@ -40,16 +50,9 @@ watchEffect(() => {
 })
 
 function cycleTheme() {
-  const next = mode.value === 'system' ? 'light' : mode.value === 'light' ? 'dark' : 'system'
-  mode.value = next
-  localStorage.setItem(STORAGE_KEY, next)
+  mode.value = mode.value === 'system' ? 'light' : mode.value === 'light' ? 'dark' : 'system'
+  localStorage.setItem(STORAGE_KEY, mode.value)
 }
-
-const themeIcon = computed(() => {
-  if (mode.value === 'light') return 'light'
-  if (mode.value === 'dark') return 'dark'
-  return 'system'
-})
 
 async function submit() {
   loading.value = true
@@ -69,223 +72,237 @@ async function submit() {
 
 <template>
   <div class="al" :class="{ 'al--dark': dark }">
-    <!-- bg -->
-    <div class="al-bg" aria-hidden="true">
-      <div class="al-bg-glow al-bg-glow--a" />
-      <div class="al-bg-glow al-bg-glow--b" />
-      <div class="al-bg-grid" />
-    </div>
+    <header class="al-topbar">
+      <button class="al-back" @click="router.push('/')">
+        <ArrowLeftOutlined />
+        <span>用户入口</span>
+      </button>
+      <button
+        class="al-theme"
+        :title="mode === 'system' ? '跟随系统' : mode === 'light' ? '亮色模式' : '暗色模式'"
+        @click="cycleTheme"
+      >
+        <BulbOutlined v-if="mode === 'light'" />
+        <StarOutlined v-else-if="mode === 'dark'" />
+        <DesktopOutlined v-else />
+      </button>
+    </header>
 
-    <!-- theme toggle -->
-    <button class="al-theme" @click="cycleTheme" :title="mode === 'system' ? '跟随系统' : mode === 'light' ? '亮色模式' : '暗色模式'">
-      <svg v-if="themeIcon === 'light'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-      <svg v-else-if="themeIcon === 'dark'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-      <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-    </button>
+    <main class="al-main">
+      <div class="al-panel">
+        <div class="al-mark"><SafetyCertificateOutlined /></div>
+        <div class="al-head">
+          <span>IKUAIPASSER ADMIN</span>
+          <h1>登录管理后台</h1>
+          <p>仅限系统管理员访问</p>
+        </div>
 
-    <!-- card -->
-    <div class="al-card">
-      <div class="al-head">
-        <img src="/favicon.svg" alt="" class="al-logo" />
-        <div>
-          <h1>管理后台</h1>
-          <p>ikuaipasser admin console</p>
+        <div v-if="errorText" class="al-error">{{ errorText }}</div>
+
+        <Form :model="form" :rules="rules" layout="vertical" @finish="submit">
+          <Form.Item label="管理员账号" name="username">
+            <Input v-model:value="form.username" size="large" placeholder="admin" autocomplete="username">
+              <template #prefix><UserOutlined /></template>
+            </Input>
+          </Form.Item>
+          <Form.Item label="管理员密码" name="password">
+            <Input.Password
+              v-model:value="form.password"
+              size="large"
+              placeholder="密码"
+              autocomplete="current-password"
+            >
+              <template #prefix><LockOutlined /></template>
+            </Input.Password>
+          </Form.Item>
+          <Button type="primary" html-type="submit" size="large" block :loading="loading" class="al-submit">
+            继续
+          </Button>
+        </Form>
+
+        <div class="al-default">
+          <span>初始账户</span>
+          <code>admin / admin</code>
         </div>
       </div>
+    </main>
 
-      <div v-if="errorText" class="al-err">{{ errorText }}</div>
-
-      <Form :model="form" :rules="rules" layout="vertical" @finish="submit">
-        <Form.Item label="管理员账号" name="username">
-          <Input v-model:value="form.username" size="large" placeholder="admin" autocomplete="username">
-            <template #prefix><UserOutlined style="color:var(--al-text3)" /></template>
-          </Input>
-        </Form.Item>
-        <Form.Item label="管理员密码" name="password">
-          <Input.Password v-model:value="form.password" size="large" placeholder="密码" autocomplete="current-password">
-            <template #prefix><LockOutlined style="color:var(--al-text3)" /></template>
-          </Input.Password>
-        </Form.Item>
-        <Button type="primary" html-type="submit" size="large" block :loading="loading" class="al-submit">
-          登录管理后台
-        </Button>
-      </Form>
-
-      <p class="al-hint">默认账号：admin / 默认密码：admin</p>
-    </div>
+    <footer class="al-footer">ikuaipasser · secure administration</footer>
   </div>
 </template>
 
 <style scoped>
 .al {
-  --al-bg: #0f172a;
-  --al-card-bg: rgba(30, 41, 59, 0.85);
-  --al-card-border: rgba(255, 255, 255, 0.08);
-  --al-text1: #e2e8f0;
-  --al-text2: #94a3b8;
-  --al-text3: #475569;
-  --al-err-bg: rgba(220, 38, 38, 0.12);
-  --al-err-border: rgba(220, 38, 38, 0.3);
-  --al-err-text: #fca5a5;
-  --al-hint: rgba(255, 255, 255, 0.35);
-  --al-glow-a: rgba(124, 58, 237, 0.14);
-  --al-glow-b: rgba(59, 130, 246, 0.10);
-  --al-grid: rgba(255, 255, 255, 0.025);
-  --al-theme-bg: rgba(255, 255, 255, 0.08);
-  --al-theme-hover: rgba(255, 255, 255, 0.16);
-  --al-theme-fg: #94a3b8;
+  --al-bg: #f7f7f8;
+  --al-surface: #ffffff;
+  --al-line: #e2e2e2;
+  --al-text: #0d0d0d;
+  --al-muted: #6b6b6b;
+  --al-brand: #0d0d0d;
+  --al-soft: #ececec;
 
   min-height: 100vh;
-  display: grid;
-  place-items: center;
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  color: var(--al-text);
   background: var(--al-bg);
-  color: var(--al-text1);
-  padding: 24px;
-  overflow: hidden;
 }
 
 .al--dark {
-  --al-bg: #050810;
-  --al-card-bg: rgba(20, 25, 38, 0.92);
-  --al-glow-a: rgba(124, 58, 237, 0.20);
-  --al-glow-b: rgba(59, 130, 246, 0.14);
+  --al-bg: #212121;
+  --al-surface: #2f2f2f;
+  --al-line: #424242;
+  --al-text: #ececec;
+  --al-muted: #a3a3a3;
+  --al-brand: #f4f4f4;
+  --al-soft: #3a3a3a;
 }
 
-/* ── background ── */
-.al-bg {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
+.al-topbar {
+  min-height: 64px;
+  padding: 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--al-line);
 }
 
-.al-bg-glow {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(120px);
-}
-
-.al-bg-glow--a {
-  width: 550px; height: 550px;
-  background: var(--al-glow-a);
-  top: -12%; left: -8%;
-  animation: alga 18s ease-in-out infinite alternate;
-}
-
-.al-bg-glow--b {
-  width: 450px; height: 450px;
-  background: var(--al-glow-b);
-  bottom: -10%; right: -6%;
-  animation: algb 22s ease-in-out infinite alternate;
-}
-
-.al-bg-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(var(--al-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--al-grid) 1px, transparent 1px);
-  background-size: 60px 60px;
-  mask-image: radial-gradient(ellipse 60% 60% at 50% 50%, black, transparent);
-  -webkit-mask-image: radial-gradient(ellipse 60% 60% at 50% 50%, black, transparent);
-}
-
-@keyframes alga {
-  0% { transform: translate(0, 0); }
-  100% { transform: translate(100px, 50px); }
-}
-
-@keyframes algb {
-  0% { transform: translate(0, 0); }
-  100% { transform: translate(-70px, -40px); }
-}
-
-/* ── theme button ── */
+.al-back,
 .al-theme {
-  position: fixed;
-  top: 20px;
-  right: 20px;
-  z-index: 10;
-  width: 38px;
-  height: 38px;
-  border: none;
-  border-radius: 10px;
-  background: var(--al-theme-bg);
-  color: var(--al-theme-fg);
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--al-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
   cursor: pointer;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.al-back {
+  padding: 0 10px;
+}
+
+.al-theme {
+  width: 36px;
+}
+
+.al-back:hover,
+.al-theme:hover {
+  color: var(--al-text);
+  background: var(--al-surface);
+  border-color: var(--al-line);
+}
+
+.al-main {
+  flex: 1;
   display: grid;
   place-items: center;
-  transition: background .15s;
+  padding: 48px 24px;
 }
 
-.al-theme:hover {
-  background: var(--al-theme-hover);
+.al-panel {
+  width: min(390px, 100%);
 }
 
-/* ── card ── */
-.al-card {
-  position: relative;
-  z-index: 1;
-  width: min(420px, 100%);
-  padding: 36px 32px 28px;
-  border: 1px solid var(--al-card-border);
-  border-radius: 20px;
-  background: var(--al-card-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+.al-mark {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 24px;
+  display: grid;
+  place-items: center;
+  color: var(--al-brand);
+  background: var(--al-soft);
+  border: 1px solid color-mix(in srgb, var(--al-brand) 18%, transparent);
+  border-radius: 8px;
+  font-size: 20px;
 }
 
 .al-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
   margin-bottom: 28px;
 }
 
-.al-logo {
-  width: 40px;
-  height: 40px;
+.al-head > span {
+  color: var(--al-brand);
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .al-head h1 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--al-text1);
-  line-height: 1.2;
+  margin: 8px 0 6px;
+  color: var(--al-text);
+  font-size: 26px;
+  line-height: 1.25;
 }
 
 .al-head p {
-  margin: 2px 0 0;
+  margin: 0;
+  color: var(--al-muted);
   font-size: 13px;
-  color: var(--al-text2);
 }
 
-.al-err {
-  padding: 10px 14px;
-  margin-bottom: 16px;
-  border-radius: 10px;
-  background: var(--al-err-bg);
-  border: 1px solid var(--al-err-border);
-  color: var(--al-err-text);
+.al-error {
+  margin-bottom: 18px;
+  padding: 10px 12px;
+  color: #c92a43;
+  background: #fff0f2;
+  border: 1px solid #f2b8c2;
+  border-radius: 6px;
   font-size: 13px;
   line-height: 1.5;
 }
 
-.al-submit {
-  height: 44px;
-  font-size: 15px;
-  font-weight: 600;
-  border-radius: 10px;
-  margin-top: 4px;
+.al--dark .al-error {
+  color: #ff9eae;
+  background: #321a20;
+  border-color: #5d2934;
 }
 
-.al-hint {
-  margin: 16px 0 0;
+.al-panel :deep(.ant-input-affix-wrapper) {
+  min-height: 44px;
+}
+
+.al-panel :deep(.ant-input-prefix) {
+  margin-right: 10px;
+  color: var(--al-muted);
+}
+
+.al-submit {
+  height: 44px;
+  margin-top: 2px;
+}
+
+.al-default {
+  margin-top: 22px;
+  padding-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--al-muted);
+  border-top: 1px solid var(--al-line);
   font-size: 12px;
-  color: var(--al-hint);
+}
+
+.al-default code {
+  color: var(--al-text);
+  font-size: 12px;
+}
+
+.al-footer {
+  padding: 18px 24px;
+  color: var(--al-muted);
   text-align: center;
+  border-top: 1px solid var(--al-line);
+  font-size: 11px;
+}
+
+@media (max-width: 520px) {
+  .al-topbar { padding-inline: 12px; }
+  .al-main { place-items: start center; padding-top: 38px; }
 }
 </style>

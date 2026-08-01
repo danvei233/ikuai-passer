@@ -128,7 +128,22 @@ func (s *PortMappingService) Create(ctx context.Context, req dto.CreatePortMappi
 			"last_sync_at":  &now,
 			"last_error":    "",
 		}).Error; err != nil {
-		return mapping, accessAddress, support.Internal("iKuai 创建规则成功但本地写库失败", err)
+		rollbackErr := client.DeletePortMapping(ctx, ruleID)
+		detail := err.Error()
+		if rollbackErr != nil {
+			detail = fmt.Sprintf("%s; 删除远端规则失败: %v", detail, rollbackErr)
+		}
+		_ = s.deps.DB.WithContext(ctx).
+			Model(&entity.PortMapping{}).
+			Where("id = ?", mapping.ID).
+			Updates(map[string]interface{}{
+				"status":     entity.PortMappingFailed,
+				"last_error": detail,
+			}).Error
+		if isUniqueError(err) {
+			return mapping, accessAddress, support.Conflict("iKuai 规则编号冲突，创建已撤销", detail)
+		}
+		return mapping, accessAddress, support.Internal("iKuai 创建规则成功但本地写库失败，创建已撤销", errors.New(detail))
 	}
 
 	updated, _ := s.Get(ctx, mapping.ID)

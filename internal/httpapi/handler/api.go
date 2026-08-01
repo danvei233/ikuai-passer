@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/binding"
 
 	"ikuaipasser/internal/httpapi/dto"
 	"ikuaipasser/internal/httpapi/middleware"
@@ -13,6 +14,10 @@ import (
 	"ikuaipasser/internal/service"
 	"ikuaipasser/internal/support"
 )
+
+func init() {
+	binding.EnableDecoderDisallowUnknownFields = true
+}
 
 type APIHandler struct {
 	authService        *service.AuthService

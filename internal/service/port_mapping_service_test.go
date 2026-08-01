@@ -210,6 +210,64 @@ func TestPortMappingCreateFailureMarksFailed(t *testing.T) {
 	}
 }
 
+func TestPortMappingCreateRuleIDConflictRollsBackRemoteRule(t *testing.T) {
+	t.Parallel()
+
+	deps := newTestDeps(t)
+	mock, server := newServiceMockIKuai(t)
+	defer server.Close()
+
+	graph := seedGraph(t, deps, entity.RouterTypeLevel1)
+	graph.Router.BaseURL = server.URL
+	if err := deps.DB.Save(&graph.Router).Error; err != nil {
+		t.Fatalf("update router base url error = %v", err)
+	}
+
+	existingRuleID := "1"
+	existing := entity.PortMapping{
+		ServiceRecordID:    graph.Service.ID,
+		InstanceID:         graph.Instance.ID,
+		NodeID:             graph.Node.ID,
+		IKuaiRouterID:      graph.Router.ID,
+		AccelerateIPID:     graph.AccelerateIP.ID,
+		RouterTypeSnapshot: graph.Router.RouterType,
+		Protocol:           entity.ProtocolTCP,
+		ExternalPort:       36000,
+		IKuaiRuleID:        &existingRuleID,
+		Status:             entity.PortMappingActive,
+	}
+	if err := deps.DB.Create(&existing).Error; err != nil {
+		t.Fatalf("seed existing mapping error = %v", err)
+	}
+
+	preferred := 36001
+	svc := NewPortMappingService(deps)
+	created, _, err := svc.Create(context.Background(), dto.CreatePortMappingReq{
+		ServiceRecordID:       graph.Service.ID,
+		AccelerateIPID:        graph.AccelerateIP.ID,
+		Protocol:              entity.ProtocolTCP,
+		PreferredExternalPort: &preferred,
+	})
+	if err == nil {
+		t.Fatal("expected rule id conflict")
+	}
+
+	mock.mu.Lock()
+	remoteRuleCount := len(mock.rules)
+	mock.mu.Unlock()
+	if remoteRuleCount != 0 {
+		t.Fatalf("expected conflicting remote rule to be rolled back, got %d rules", remoteRuleCount)
+	}
+
+	var reloaded entity.PortMapping
+	if err := deps.DB.First(&reloaded, created.ID).Error; err != nil {
+		t.Fatalf("load failed mapping error = %v", err)
+	}
+	if reloaded.Status != entity.PortMappingFailed {
+		t.Fatalf("expected failed status after rollback, got %q", reloaded.Status)
+	}
+}
+
 func TestPortMappingDeleteFailureStoresLastError(t *testing.T) {
 	t.Parallel()
 
