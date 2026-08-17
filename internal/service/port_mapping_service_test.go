@@ -11,6 +11,7 @@ import (
 
 	"ikuaipasser/internal/domain/entity"
 	"ikuaipasser/internal/httpapi/dto"
+	"ikuaipasser/internal/support"
 )
 
 type serviceMockIKuai struct {
@@ -172,6 +173,106 @@ func TestPortMappingCreateSuccessSavesRuleID(t *testing.T) {
 	defer mock.mu.Unlock()
 	if len(mock.rules) != 1 {
 		t.Fatalf("expected one remote rule, got %d", len(mock.rules))
+	}
+}
+
+func TestPortMappingUpdateRejectsPortOutsideNewAccelerateIPRange(t *testing.T) {
+	t.Parallel()
+
+	deps := newTestDeps(t)
+	mock, server := newServiceMockIKuai(t)
+	defer server.Close()
+
+	graph := seedGraph(t, deps, entity.RouterTypeLevel2)
+	graph.Router.BaseURL = server.URL
+	if err := deps.DB.Save(&graph.Router).Error; err != nil {
+		t.Fatalf("update router base url error = %v", err)
+	}
+
+	svc := NewPortMappingService(deps)
+	preferred := 30001
+	created, _, err := svc.Create(context.Background(), dto.CreatePortMappingReq{
+		ServiceRecordID:       graph.Service.ID,
+		AccelerateIPID:        graph.AccelerateIP.ID,
+		Protocol:              entity.ProtocolTCP,
+		PreferredExternalPort: &preferred,
+	})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	secondAccelerateIP := entity.AccelerateIP{
+		IKuaiRouterID:  graph.Router.ID,
+		Name:           "上海43",
+		LineField:      "wan2",
+		DisplayAddress: "speed-sh.example.com",
+		PortRangeStart: 40000,
+		PortRangeEnd:   40010,
+		Enabled:        true,
+		DefaultVisible: true,
+	}
+	if err := deps.DB.Create(&secondAccelerateIP).Error; err != nil {
+		t.Fatalf("create second accelerate ip error = %v", err)
+	}
+	secondNode := entity.Node{Name: "node-b", HostIP: "10.0.0.11", Enabled: true}
+	if err := deps.DB.Create(&secondNode).Error; err != nil {
+		t.Fatalf("create second node error = %v", err)
+	}
+	secondInstance := entity.Instance{NodeID: secondNode.ID, Name: "vps-b", NatIP: "172.16.0.9", Enabled: true}
+	if err := deps.DB.Create(&secondInstance).Error; err != nil {
+		t.Fatalf("create second instance error = %v", err)
+	}
+	secondService := entity.ServiceRecord{
+		InstanceID:   secondInstance.ID,
+		Name:         "ssh-b",
+		Protocol:     entity.ProtocolTCP,
+		InternalPort: 22,
+		Enabled:      true,
+	}
+	if err := deps.DB.Create(&secondService).Error; err != nil {
+		t.Fatalf("create second service error = %v", err)
+	}
+	if err := deps.DB.Create(&entity.NodeAccelerateIP{
+		NodeID:         secondNode.ID,
+		AccelerateIPID: secondAccelerateIP.ID,
+		Enabled:        true,
+		Visible:        true,
+	}).Error; err != nil {
+		t.Fatalf("create second node accelerate ip relation error = %v", err)
+	}
+
+	_, _, err = svc.Update(context.Background(), created.ID, dto.UpdatePortMappingReq{
+		ServiceRecordID: secondService.ID,
+		AccelerateIPID:  secondAccelerateIP.ID,
+		Protocol:        entity.ProtocolTCP,
+		ExternalPort:    preferred,
+	})
+	if err == nil {
+		t.Fatal("expected update to reject port outside the selected accelerate IP range")
+	}
+	appErr, ok := support.AsAppError(err)
+	if !ok || appErr.Status != http.StatusBadRequest {
+		t.Fatalf("expected bad request app error, got %T: %v", err, err)
+	}
+
+	reloaded, err := svc.Get(context.Background(), created.ID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+	if reloaded.ServiceRecordID != graph.Service.ID || reloaded.AccelerateIPID != graph.AccelerateIP.ID ||
+		reloaded.ExternalPort != preferred || reloaded.Status != entity.PortMappingActive {
+		t.Fatalf("invalid update changed local mapping: %+v", reloaded)
+	}
+
+	mock.mu.Lock()
+	defer mock.mu.Unlock()
+	if len(mock.rules) != 1 {
+		t.Fatalf("expected no additional remote rule, got %d", len(mock.rules))
+	}
+	for _, rule := range mock.rules {
+		if rule["wan_port"] != strconv.Itoa(preferred) {
+			t.Fatalf("invalid update changed remote port: %+v", rule)
+		}
 	}
 }
 

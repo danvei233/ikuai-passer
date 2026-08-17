@@ -1,0 +1,20 @@
+[Unit]
+Description=ikuaipasser service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=ikuaipasser
+Group=ikuaipasser
+WorkingDirectory=/opt/ikuaipasser
+ExecStart=/opt/ikuaipasser/ikuaipasser
+Restart=on-failure
+RestartSec=3
+Environment=GIN_MODE=release
+NoNewPrivileges=true
+PrivateTmp=true
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

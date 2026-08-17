@@ -163,6 +163,9 @@ func (s *PortMappingService) Update(ctx context.Context, id uint, req dto.Update
 	if err != nil {
 		return nil, "", err
 	}
+	if err := validateAccelerateIPExternalPort(*accelerateIP, req.ExternalPort); err != nil {
+		return nil, "", err
+	}
 
 	if err := s.deps.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		mapping.ServiceRecordID = serviceRecord.ID
@@ -308,6 +311,9 @@ func (s *PortMappingService) RebuildOne(ctx context.Context, id uint) error {
 func (s *PortMappingService) rebuildOne(ctx context.Context, mapping *entity.PortMapping) error {
 	serviceRecord, instance, node, accelerateIP, router, _, targetIP, targetPort, err := s.resolveMapping(ctx, mapping.ServiceRecordID, mapping.AccelerateIPID, mapping.Protocol)
 	if err != nil {
+		return err
+	}
+	if err := validateAccelerateIPExternalPort(*accelerateIP, mapping.ExternalPort); err != nil {
 		return err
 	}
 

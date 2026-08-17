@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -52,6 +53,10 @@ func (a *PortAllocator) portRangeForAccelerateIP(ctx context.Context, accelerate
 		}
 		return 0, 0, err
 	}
+	return normalizeAccelerateIPPortRange(accelerateIP)
+}
+
+func normalizeAccelerateIPPortRange(accelerateIP entity.AccelerateIP) (int, int, error) {
 	start := accelerateIP.PortRangeStart
 	end := accelerateIP.PortRangeEnd
 	if start == 0 {
@@ -64,6 +69,20 @@ func (a *PortAllocator) portRangeForAccelerateIP(ctx context.Context, accelerate
 		return 0, 0, support.BadRequest("加速 IP 端口范围配置无效", "")
 	}
 	return start, end, nil
+}
+
+func validateAccelerateIPExternalPort(accelerateIP entity.AccelerateIP, externalPort int) error {
+	start, end, err := normalizeAccelerateIPPortRange(accelerateIP)
+	if err != nil {
+		return err
+	}
+	if externalPort < start || externalPort > end {
+		return support.BadRequest(
+			fmt.Sprintf("公网端口必须在加速 IP 端口范围 %d-%d 内", start, end),
+			fmt.Sprintf("external_port=%d", externalPort),
+		)
+	}
+	return nil
 }
 
 func (a *PortAllocator) loadOccupiedPorts(ctx context.Context, db *gorm.DB, accelerateIPID uint, protocol string) (map[int]struct{}, error) {
